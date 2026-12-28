@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+
+    <!-- Deep obsidian TV banner backdrop -->
+    <path android:pathData="M0,0 L320,0 L320,180 L0,180 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="320"
+                android:endY="180"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#FF090C15" android:offset="0.0" />
+                <item android:color="#FF11172A" android:offset="0.55" />
+                <item android:color="#FF1A102B" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle chromatic light rays -->
+    <path
+        android:fillAlpha="0.16"
+        android:fillColor="#FF00E5FF"
+        android:pathData="M0,0 L170,0 L110,180 L0,180 Z" />
+    <path
+        android:fillAlpha="0.12"
+        android:fillColor="#FFFF2E93"
+        android:pathData="M180,0 L320,0 L320,180 L230,180 Z" />
+
+    <!-- Croma chromatic prism ring -->
+    <path
+        android:pathData="M82,42 C108.5,42 130,63.5 130,90 C130,116.5 108.5,138 82,138 C55.5,138 34,116.5 34,90 C34,63.5 55.5,42 82,42 Z"
+        android:strokeWidth="7"
+        android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="130"
+                android:endY="138"
+                android:startX="34"
+                android:startY="42"
+                android:type="linear">
+                <item android:color="#FF00E5FF" android:offset="0.0" />
+                <item android:color="#FF7C4DFF" android:offset="0.5" />
+                <item android:color="#FFFF2E93" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Play triangle inside chromatic ring -->
+    <path android:pathData="M71,68 L104,90 L71,112 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="104"
+                android:endY="112"
+                android:startX="71"
+                android:startY="68"
+                android:type="linear">
+                <item android:color="#FFFFFFFF" android:offset="0.0" />
+                <item android:color="#FF9BF6FF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Wordmark stylized bar accents representing CROMA -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M158,76 C158,66 165,59 175,59 L185,59 L185,67 L176,67 C170,67 167,71 167,77 L167,85 C167,91 170,95 176,95 L185,95 L185,103 L175,103 C165,103 158,96 158,86 Z" />
+    <!-- R -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M193,59 L210,59 C218,59 223,64 223,71 C223,76 220,80 215,82 L224,103 L215,103 L207,84 L201,84 L201,103 L193,103 Z M201,67 L201,76 L209,76 C213,76 215,74 215,71 C215,69 213,67 209,67 Z" />
+    <!-- O -->
+    <path
+        android:fillColor="#FF00E5FF"
+        android:pathData="M244,59 C254,59 261,67 261,81 C261,95 254,103 244,103 C234,103 227,95 227,81 C227,67 234,59 244,59 Z M244,67 C239,67 236,72 236,81 C236,90 239,95 244,95 C249,95 252,90 252,81 C252,72 249,67 244,67 Z" />
+    <!-- Subtle chromatic underline -->
+    <path android:pathData="M158,116 L282,116 L282,120 L158,120 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="282"
+                android:endY="118"
+                android:startX="158"
+                android:startY="118"
+                android:type="linear">
+                <item android:color="#FF00E5FF" android:offset="0.0" />
+                <item android:color="#FF7C4DFF" android:offset="0.5" />
+                <item android:color="#FFFF2E93" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>
