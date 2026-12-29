@@ -73,17 +73,17 @@ fun TvActionButton(
 
     val containerColor by animateColorAsState(
         targetValue = when {
-            isFocused && accent -> CromaColors.Cyan
-            isFocused -> CromaColors.SurfaceFocused
-            accent -> CromaColors.Violet
-            selected -> Color(0x3300E5FF)
-            else -> CromaColors.SurfaceHigh
+            isFocused && accent -> Color.White
+            isFocused -> Color(0xFFF9F9F9)
+            accent -> CromaColors.Sapphire
+            selected -> Color(0x400063E5)
+            else -> Color(0xB821283F)
         },
         label = "btnBg"
     )
     val contentColor = when {
-        isFocused && accent -> CromaColors.Background
-        isFocused -> CromaColors.TextPrimary
+        isFocused -> CromaColors.Background
+        accent -> Color.White
         selected -> CromaColors.Cyan
         else -> CromaColors.TextPrimary
     }
@@ -91,20 +91,20 @@ fun TvActionButton(
     Surface(
         modifier = modifier
             .scale(scale)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(8.dp))
             .then(
                 if (isFocused) {
-                    Modifier.border(2.dp, CromaColors.ChromaticGradient, RoundedCornerShape(12.dp))
+                    Modifier.border(2.5.dp, CromaColors.FocusBorder, RoundedCornerShape(8.dp))
                 } else if (selected) {
-                    Modifier.border(1.dp, CromaColors.Cyan.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                    Modifier.border(1.5.dp, CromaColors.Cyan.copy(alpha = 0.75f), RoundedCornerShape(8.dp))
                 } else {
-                    Modifier.border(1.dp, CromaColors.Divider, RoundedCornerShape(12.dp))
+                    Modifier.border(1.dp, Color(0x38FFFFFF), RoundedCornerShape(8.dp))
                 }
             )
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .focusable(interactionSource = interactionSource),
         color = containerColor,
-        shape = RoundedCornerShape(12.dp)
+        shape = RoundedCornerShape(8.dp)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -145,15 +145,14 @@ fun TvIconButton(
     val scale by animateFloatAsState(if (isFocused) 1.12f else 1f, label = "iconBtnScale")
 
     val bg = when {
-        isFocused && accent -> CromaColors.Cyan
-        isFocused -> CromaColors.SurfaceFocused
-        accent -> CromaColors.Violet
-        active -> Color(0x4000E5FF)
-        else -> Color(0x88141A2B)
+        isFocused -> Color.White
+        accent -> CromaColors.Sapphire
+        active -> Color(0x4D0063E5)
+        else -> Color(0xA6192035)
     }
     val tint = when {
-        isFocused && accent -> CromaColors.Background
-        isFocused -> Color.White
+        isFocused -> CromaColors.Background
+        accent -> Color.White
         active -> CromaColors.Cyan
         else -> CromaColors.TextPrimary
     }
@@ -166,11 +165,11 @@ fun TvIconButton(
             .background(bg)
             .then(
                 if (isFocused) {
-                    Modifier.border(2.dp, CromaColors.ChromaticGradient, CircleShape)
+                    Modifier.border(2.5.dp, CromaColors.FocusBorder, CircleShape)
                 } else if (active) {
-                    Modifier.border(1.dp, CromaColors.Cyan.copy(alpha = 0.7f), CircleShape)
+                    Modifier.border(1.5.dp, CromaColors.Cyan.copy(alpha = 0.75f), CircleShape)
                 } else {
-                    Modifier.border(1.dp, Color(0x28FFFFFF), CircleShape)
+                    Modifier.border(1.dp, Color(0x38FFFFFF), CircleShape)
                 }
             )
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
@@ -202,7 +201,7 @@ fun TvFocusableRow(
 
     val bgColor = when {
         isFocused -> CromaColors.SurfaceFocused
-        selected -> Color(0x2B00E5FF)
+        selected -> Color(0x380063E5)
         else -> CromaColors.Surface
     }
 
@@ -210,20 +209,20 @@ fun TvFocusableRow(
         modifier = modifier
             .fillMaxWidth()
             .scale(scale)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(10.dp))
             .then(
                 if (isFocused) {
-                    Modifier.border(2.dp, CromaColors.ChromaticGradient, RoundedCornerShape(14.dp))
+                    Modifier.border(2.5.dp, CromaColors.FocusBorder, RoundedCornerShape(10.dp))
                 } else if (selected) {
-                    Modifier.border(1.dp, CromaColors.Cyan.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                    Modifier.border(1.5.dp, CromaColors.Cyan.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
                 } else {
-                    Modifier.border(1.dp, CromaColors.Divider, RoundedCornerShape(14.dp))
+                    Modifier.border(1.dp, CromaColors.Divider, RoundedCornerShape(10.dp))
                 }
             )
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .focusable(interactionSource = interactionSource),
         color = bgColor,
-        shape = RoundedCornerShape(14.dp)
+        shape = RoundedCornerShape(10.dp)
     ) {
         Row(
             modifier = Modifier
@@ -302,18 +301,18 @@ fun VideoCard(
         modifier = modifier
             .width(width)
             .scale(scale)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(10.dp))
             .then(
                 if (isFocused) {
-                    Modifier.border(2.5.dp, CromaColors.ChromaticGradient, RoundedCornerShape(16.dp))
+                    Modifier.border(3.dp, CromaColors.FocusBorder, RoundedCornerShape(10.dp))
                 } else {
-                    Modifier.border(1.dp, CromaColors.Divider, RoundedCornerShape(16.dp))
+                    Modifier.border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(10.dp))
                 }
             )
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .focusable(interactionSource = interactionSource),
         color = if (isFocused) CromaColors.SurfaceFocused else CromaColors.Surface,
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(10.dp)
     ) {
         Column {
             Box(
@@ -489,18 +488,18 @@ fun VideoIconTile(
     Surface(
         modifier = modifier
             .scale(scale)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(10.dp))
             .then(
                 if (isFocused) {
-                    Modifier.border(2.5.dp, CromaColors.ChromaticGradient, RoundedCornerShape(16.dp))
+                    Modifier.border(3.dp, CromaColors.FocusBorder, RoundedCornerShape(10.dp))
                 } else {
-                    Modifier.border(1.dp, CromaColors.Divider, RoundedCornerShape(16.dp))
+                    Modifier.border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(10.dp))
                 }
             )
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .focusable(interactionSource = interactionSource),
         color = if (isFocused) CromaColors.SurfaceFocused else CromaColors.Surface,
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(10.dp)
     ) {
         Column(
             modifier = Modifier
@@ -587,18 +586,18 @@ fun VideoListRow(
         modifier = modifier
             .fillMaxWidth()
             .scale(scale)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(10.dp))
             .then(
                 if (isFocused) {
-                    Modifier.border(2.dp, CromaColors.ChromaticGradient, RoundedCornerShape(14.dp))
+                    Modifier.border(2.5.dp, CromaColors.FocusBorder, RoundedCornerShape(10.dp))
                 } else {
-                    Modifier.border(1.dp, CromaColors.Divider, RoundedCornerShape(14.dp))
+                    Modifier.border(1.dp, CromaColors.Divider, RoundedCornerShape(10.dp))
                 }
             )
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .focusable(interactionSource = interactionSource),
         color = if (isFocused) CromaColors.SurfaceFocused else CromaColors.Surface,
-        shape = RoundedCornerShape(14.dp)
+        shape = RoundedCornerShape(10.dp)
     ) {
         Row(
             modifier = Modifier
@@ -691,6 +690,70 @@ fun VideoListRow(
                         color = if (isFocused) CromaColors.Cyan else CromaColors.TextSecondary
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun DisneyHubTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val scale by animateFloatAsState(if (isFocused) 1.06f else 1f, label = "hubScale")
+
+    Box(
+        modifier = modifier
+            .height(84.dp)
+            .scale(scale)
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                if (isFocused || selected) CromaColors.DisneyHubTileFocusedGradient
+                else CromaColors.DisneyHubTileGradient
+            )
+            .border(
+                width = if (isFocused) 3.dp else 1.dp,
+                color = if (isFocused) CromaColors.FocusBorder else if (selected) CromaColors.Cyan else Color(0x36FFFFFF),
+                shape = RoundedCornerShape(10.dp)
+            )
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .focusable(interactionSource = interactionSource)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                tint = if (isFocused) Color.White else CromaColors.Cyan,
+                modifier = Modifier.size(28.dp)
+            )
+            Column {
+                Text(
+                    text = title.uppercase(),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.ExtraBold
+                    ),
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (isFocused) Color(0xFFE2EEFF) else CromaColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

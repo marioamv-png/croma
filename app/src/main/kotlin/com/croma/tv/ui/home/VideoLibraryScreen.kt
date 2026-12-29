@@ -1,5 +1,7 @@
 package com.croma.tv.ui.home
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +34,8 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
@@ -44,6 +48,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,14 +56,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.croma.tv.data.VideoThumbnailCache
 import com.croma.tv.model.VideoFolder
 import com.croma.tv.model.VideoItem
 import com.croma.tv.model.VideoSortOrder
 import com.croma.tv.model.VideoViewMode
+import com.croma.tv.ui.components.DisneyHubTile
 import com.croma.tv.ui.components.SectionHeader
+import com.croma.tv.ui.components.SmallBadge
 import com.croma.tv.ui.components.TvActionButton
 import com.croma.tv.ui.components.VideoCard
 import com.croma.tv.ui.components.VideoIconTile
@@ -179,6 +191,56 @@ fun VideoLibraryScreen(
                     text = "Actualizar",
                     icon = Icons.Rounded.Refresh,
                     onClick = onRefresh
+                )
+            }
+        }
+
+        // Disney+ Cinema Hero Banner + Brand Hub Tiles (on main library view)
+        if (selectedFolder == null && !showSearchField && searchQuery.isBlank()) {
+            Spacer(Modifier.height(14.dp))
+            DisneyHeroBanner(
+                featuredVideo = filteredVideos.firstOrNull(),
+                totalVideos = videos.size,
+                totalFolders = folders.size,
+                thumbnailCache = thumbnailCache,
+                onPlayFeatured = { v -> onPlayVideo(v, filteredVideos) },
+                onPlayShuffled = { if (filteredVideos.isNotEmpty()) onPlayShuffled(filteredVideos) },
+                onOpenNetwork = onOpenNetworkTab
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                DisneyHubTile(
+                    title = "Películas",
+                    subtitle = "${videos.size} videos",
+                    icon = Icons.Rounded.Movie,
+                    selected = !groupByFolders,
+                    onClick = { groupByFolders = false },
+                    modifier = Modifier.weight(1f)
+                )
+                DisneyHubTile(
+                    title = "Carpetas",
+                    subtitle = "${folders.size} colecciones",
+                    icon = Icons.Rounded.Folder,
+                    selected = groupByFolders,
+                    onClick = { groupByFolders = true },
+                    modifier = Modifier.weight(1f)
+                )
+                DisneyHubTile(
+                    title = "Aleatorio",
+                    subtitle = "Mezcla instantánea",
+                    icon = Icons.Rounded.Shuffle,
+                    onClick = { if (filteredVideos.isNotEmpty()) onPlayShuffled(filteredVideos) },
+                    modifier = Modifier.weight(1f)
+                )
+                DisneyHubTile(
+                    title = "Red & DLNA",
+                    subtitle = "SMB · UPnP · Streams",
+                    icon = Icons.Rounded.Public,
+                    onClick = onOpenNetworkTab,
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -417,7 +479,116 @@ fun VideoLibraryScreen(
     }
 }
 
-private val ColorBannerBg = androidx.compose.ui.graphics.Color(0xFF121A2F)
+private val ColorBannerBg = androidx.compose.ui.graphics.Color(0xFF162038)
+
+@Composable
+private fun DisneyHeroBanner(
+    featuredVideo: VideoItem?,
+    totalVideos: Int,
+    totalFolders: Int,
+    thumbnailCache: VideoThumbnailCache,
+    onPlayFeatured: (VideoItem) -> Unit,
+    onPlayShuffled: () -> Unit,
+    onOpenNetwork: () -> Unit
+) {
+    var heroBitmap by remember(featuredVideo?.uri) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(featuredVideo?.uri) {
+        heroBitmap = featuredVideo?.let { thumbnailCache.getThumbnail(it) }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(176.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(CromaColors.DisneyHubTileGradient)
+            .border(1.dp, Color(0x36FFFFFF), RoundedCornerShape(14.dp))
+    ) {
+        val bmp = heroBitmap
+        if (bmp != null) {
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = featuredVideo?.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(CromaColors.HeroLeftScrim)
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(CromaColors.SubtleChromaticSurface)
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SmallBadge(text = "CROMA+", highlight = true)
+                SmallBadge(text = "4K · HDR · LibVLC")
+                featuredVideo?.resolutionBadge?.let { SmallBadge(text = it) }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = featuredVideo?.title ?: "Tu Cine en Casa para Android TV",
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.4.sp
+                    ),
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (featuredVideo != null) {
+                        "${featuredVideo.folderName} · ${FormatUtils.formatTime(featuredVideo.durationMs)} · ${featuredVideo.extensionBadge}"
+                    } else {
+                        "$totalVideos videos · $totalFolders carpetas · Compatible con MKV, HEVC, AV1, SMB, DLNA y subtítulos"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CromaColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (featuredVideo != null) {
+                    TvActionButton(
+                        text = "REPRODUCIR",
+                        icon = Icons.Rounded.PlayArrow,
+                        accent = true,
+                        onClick = { onPlayFeatured(featuredVideo) }
+                    )
+                    TvActionButton(
+                        text = "ALEATORIO",
+                        icon = Icons.Rounded.Shuffle,
+                        onClick = onPlayShuffled
+                    )
+                } else {
+                    TvActionButton(
+                        text = "EXPLORAR RED Y STREAMS",
+                        icon = Icons.Rounded.Public,
+                        accent = true,
+                        onClick = onOpenNetwork
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun FolderCard(
@@ -433,15 +604,15 @@ private fun FolderCard(
             .clip(RoundedCornerShape(16.dp))
             .then(
                 if (isFocused) {
-                    Modifier.border(2.dp, CromaColors.ChromaticGradient, RoundedCornerShape(16.dp))
+                    Modifier.border(3.dp, CromaColors.FocusBorder, RoundedCornerShape(10.dp))
                 } else {
-                    Modifier.border(1.dp, CromaColors.Divider, RoundedCornerShape(16.dp))
+                    Modifier.border(1.dp, CromaColors.Divider, RoundedCornerShape(10.dp))
                 }
             )
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .focusable(interactionSource = interactionSource),
         color = if (isFocused) CromaColors.SurfaceFocused else CromaColors.Surface,
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(10.dp)
     ) {
         Row(
             modifier = Modifier.padding(18.dp),

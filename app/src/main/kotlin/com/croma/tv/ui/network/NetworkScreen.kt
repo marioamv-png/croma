@@ -520,15 +520,15 @@ private fun NetworkEntryListRow(
         modifier = Modifier
             .fillMaxWidth()
             .scale(scale)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(10.dp))
             .then(
-                if (isFocused) Modifier.border(2.dp, CromaColors.ChromaticGradient, RoundedCornerShape(14.dp))
-                else Modifier.border(1.dp, CromaColors.Divider, RoundedCornerShape(14.dp))
+                if (isFocused) Modifier.border(2.5.dp, CromaColors.FocusBorder, RoundedCornerShape(10.dp))
+                else Modifier.border(1.dp, CromaColors.Divider, RoundedCornerShape(10.dp))
             )
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .focusable(interactionSource = interactionSource),
         color = if (isFocused) CromaColors.SurfaceFocused else CromaColors.Surface,
-        shape = RoundedCornerShape(14.dp)
+        shape = RoundedCornerShape(10.dp)
     ) {
         Row(
             modifier = Modifier
@@ -638,15 +638,15 @@ private fun NetworkEntryPreviewCard(
     Surface(
         modifier = modifier
             .scale(scale)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(10.dp))
             .then(
-                if (isFocused) Modifier.border(2.5.dp, CromaColors.ChromaticGradient, RoundedCornerShape(16.dp))
-                else Modifier.border(1.dp, CromaColors.Divider, RoundedCornerShape(16.dp))
+                if (isFocused) Modifier.border(3.dp, CromaColors.FocusBorder, RoundedCornerShape(10.dp))
+                else Modifier.border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(10.dp))
             )
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .focusable(interactionSource = interactionSource),
         color = if (isFocused) CromaColors.SurfaceFocused else CromaColors.Surface,
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(10.dp)
     ) {
         Column {
             Box(

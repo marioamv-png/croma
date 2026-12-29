@@ -224,20 +224,19 @@ private fun CromaTvShell(
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(Color(0xFF101629), CromaColors.Background),
-                    radius = 1200f
-                )
-            )
+            .background(CromaColors.DisneyBackdropGradient)
     ) {
-        // Android TV Left Navigation Rail (expands smoothly when D-pad focuses the rail)
+        // Disney+ Style Left Navigation Rail (sleek midnight gradient with glowing white/sapphire focus)
         Column(
             modifier = Modifier
                 .width(railWidth)
                 .fillMaxHeight()
-                .background(CromaColors.BackgroundElevated)
-                .border(1.dp, CromaColors.Divider)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xF50A0D16), Color(0xE0111626))
+                    )
+                )
+                .border(1.dp, Color(0x18FFFFFF))
                 .onFocusChanged { focusState ->
                     railExpanded = focusState.hasFocus
                 }
@@ -372,15 +371,15 @@ private fun TvNavRailItem(
 
     val bg by animateColorAsState(
         targetValue = when {
-            isFocused -> CromaColors.SurfaceFocused
-            selected -> Color(0x2E00E5FF)
+            isFocused -> Color(0x2EFFFFFF)
+            selected -> Color(0x330063E5)
             else -> Color.Transparent
         },
         label = "navBg"
     )
     val contentColor = when {
         isFocused -> Color.White
-        selected -> CromaColors.Cyan
+        selected -> Color.White
         else -> CromaColors.TextSecondary
     }
 
@@ -388,24 +387,34 @@ private fun TvNavRailItem(
         modifier = Modifier
             .fillMaxWidth()
             .height(50.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(bg)
             .then(
-                if (isFocused) Modifier.border(2.dp, CromaColors.ChromaticGradient, RoundedCornerShape(14.dp))
-                else if (selected) Modifier.border(1.dp, CromaColors.Cyan.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                if (isFocused) Modifier.border(2.dp, CromaColors.FocusBorder, RoundedCornerShape(10.dp))
+                else if (selected) Modifier.border(1.dp, CromaColors.SapphireBright, RoundedCornerShape(10.dp))
                 else Modifier
             )
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .focusable(interactionSource = interactionSource)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (expanded) Arrangement.Start else Arrangement.Center
     ) {
+        if (selected || isFocused) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(22.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(if (isFocused) Color.White else CromaColors.Cyan)
+            )
+            Spacer(Modifier.width(8.dp))
+        }
         Icon(
             imageVector = icon,
             contentDescription = label,
             tint = contentColor,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(23.dp)
         )
         if (expanded) {
             Spacer(Modifier.width(14.dp))

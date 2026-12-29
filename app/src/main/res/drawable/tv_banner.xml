@@ -6,91 +6,64 @@
     android:viewportWidth="320"
     android:viewportHeight="180">
 
-    <!-- Deep obsidian TV banner backdrop -->
+    <!-- Disney+ Midnight Sapphire TV Banner -->
     <path android:pathData="M0,0 L320,0 L320,180 L0,180 Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:endX="320"
-                android:endY="180"
-                android:startX="0"
-                android:startY="0"
-                android:type="linear">
-                <item android:color="#FF090C15" android:offset="0.0" />
-                <item android:color="#FF11172A" android:offset="0.55" />
-                <item android:color="#FF1A102B" android:offset="1.0" />
+                android:centerX="160"
+                android:centerY="20"
+                android:gradientRadius="260"
+                android:type="radial">
+                <item android:color="#FF1E3A7A" android:offset="0.0" />
+                <item android:color="#FF131A2E" android:offset="0.55" />
+                <item android:color="#FF0B0E18" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
 
-    <!-- Subtle chromatic light rays -->
+    <!-- Luminous Disney+ style orbital arc -->
     <path
-        android:fillAlpha="0.16"
-        android:fillColor="#FF00E5FF"
-        android:pathData="M0,0 L170,0 L110,180 L0,180 Z" />
-    <path
-        android:fillAlpha="0.12"
-        android:fillColor="#FFFF2E93"
-        android:pathData="M180,0 L320,0 L320,180 L230,180 Z" />
-
-    <!-- Croma chromatic prism ring -->
-    <path
-        android:pathData="M82,42 C108.5,42 130,63.5 130,90 C130,116.5 108.5,138 82,138 C55.5,138 34,116.5 34,90 C34,63.5 55.5,42 82,42 Z"
-        android:strokeWidth="7"
-        android:fillColor="#00000000">
+        android:fillColor="#00000000"
+        android:pathData="M52,102 C78,40 185,26 268,74"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.5">
         <aapt:attr name="android:strokeColor">
             <gradient
-                android:endX="130"
-                android:endY="138"
-                android:startX="34"
-                android:startY="42"
+                android:endX="268"
+                android:endY="74"
+                android:startX="52"
+                android:startY="102"
                 android:type="linear">
-                <item android:color="#FF00E5FF" android:offset="0.0" />
-                <item android:color="#FF7C4DFF" android:offset="0.5" />
-                <item android:color="#FFFF2E93" android:offset="1.0" />
+                <item android:color="#000063E5" android:offset="0.0" />
+                <item android:color="#FF1F80E0" android:offset="0.45" />
+                <item android:color="#FF67E8F9" android:offset="0.82" />
+                <item android:color="#FFFFFFFF" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
 
-    <!-- Play triangle inside chromatic ring -->
-    <path android:pathData="M71,68 L104,90 L71,112 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="104"
-                android:endY="112"
-                android:startX="71"
-                android:startY="68"
-                android:type="linear">
-                <item android:color="#FFFFFFFF" android:offset="0.0" />
-                <item android:color="#FF9BF6FF" android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
+    <!-- Croma+ emblem circle -->
+    <path
+        android:fillColor="#FF112147"
+        android:pathData="M82,58 C100.78,58 116,73.22 116,92 C116,110.78 100.78,126 82,126 C63.22,126 48,110.78 48,92 C48,73.22 63.22,58 82,58 Z"
+        android:strokeColor="#FF4CC9F0"
+        android:strokeWidth="4" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M73,76 L100,92 L73,108 Z" />
 
-    <!-- Wordmark stylized bar accents representing CROMA -->
+    <!-- Clean white CROMA wordmark -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M158,76 C158,66 165,59 175,59 L185,59 L185,67 L176,67 C170,67 167,71 167,77 L167,85 C167,91 170,95 176,95 L185,95 L185,103 L175,103 C165,103 158,96 158,86 Z" />
-    <!-- R -->
+        android:pathData="M140,86 C140,76 147,69 157,69 L167,69 L167,77 L158,77 C152,77 149,81 149,87 L149,95 C149,101 152,105 158,105 L167,105 L167,113 L157,113 C147,113 140,106 140,96 Z" />
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M193,59 L210,59 C218,59 223,64 223,71 C223,76 220,80 215,82 L224,103 L215,103 L207,84 L201,84 L201,103 L193,103 Z M201,67 L201,76 L209,76 C213,76 215,74 215,71 C215,69 213,67 209,67 Z" />
-    <!-- O -->
+        android:pathData="M175,69 L192,69 C200,69 205,74 205,81 C205,86 202,90 197,92 L206,113 L197,113 L189,94 L183,94 L183,113 L175,113 Z M183,77 L183,86 L191,86 C195,86 197,84 197,81 C197,79 195,77 191,77 Z" />
     <path
-        android:fillColor="#FF00E5FF"
-        android:pathData="M244,59 C254,59 261,67 261,81 C261,95 254,103 244,103 C234,103 227,95 227,81 C227,67 234,59 244,59 Z M244,67 C239,67 236,72 236,81 C236,90 239,95 244,95 C249,95 252,90 252,81 C252,72 249,67 244,67 Z" />
-    <!-- Subtle chromatic underline -->
-    <path android:pathData="M158,116 L282,116 L282,120 L158,120 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="282"
-                android:endY="118"
-                android:startX="158"
-                android:startY="118"
-                android:type="linear">
-                <item android:color="#FF00E5FF" android:offset="0.0" />
-                <item android:color="#FF7C4DFF" android:offset="0.5" />
-                <item android:color="#FFFF2E93" android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
+        android:fillColor="#FF4CC9F0"
+        android:pathData="M226,69 C236,69 243,77 243,91 C243,105 236,113 226,113 C216,113 209,105 209,91 C209,77 216,69 226,69 Z M226,77 C221,77 218,82 218,91 C218,100 221,105 226,105 C231,105 234,100 234,91 C234,82 231,77 226,77 Z" />
+    <!-- Plus mark -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M261,72 L267,72 L267,82 L277,82 L277,88 L267,88 L267,98 L261,98 L261,88 L251,88 L251,82 L261,82 Z" />
 </vector>
