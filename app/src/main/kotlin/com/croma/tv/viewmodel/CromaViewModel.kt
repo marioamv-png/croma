@@ -43,7 +43,8 @@ class CromaViewModel(application: Application) : AndroidViewModel(application) {
     val playerController = VlcPlayerController(
         context = app,
         preferencesRepository = preferencesRepository,
-        localMediaRepository = localMediaRepository
+        localMediaRepository = localMediaRepository,
+        thumbnailCache = thumbnailCache
     )
 
     val settings: StateFlow<CromaSettings> = preferencesRepository.settingsFlow
@@ -114,6 +115,7 @@ class CromaViewModel(application: Application) : AndroidViewModel(application) {
     val remoteError: StateFlow<String?> = _remoteError.asStateFlow()
 
     init {
+        playerController.prewarmEngine()
         refreshLibrary()
         loadStorageRoots()
     }

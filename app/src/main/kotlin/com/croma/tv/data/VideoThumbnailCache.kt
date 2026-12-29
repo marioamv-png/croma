@@ -20,11 +20,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 class VideoThumbnailCache(private val context: Context) {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val decodeDispatcher = Dispatchers.IO.limitedParallelism(2)
+
+    private val paused = AtomicBoolean(false)
 
     private val diskCacheDir: File by lazy {
         File(context.cacheDir, "croma_thumbs").apply { mkdirs() }
@@ -41,13 +44,21 @@ class VideoThumbnailCache(private val context: Context) {
 
     private val inFlight = ConcurrentHashMap<String, CompletableDeferred<Bitmap?>>()
 
+    /**
+     * Pauses background thumbnail decoding while a video is loading or playing so LibVLC
+     * has 100% exclusive access to CPU, I/O, Wi-Fi and hardware MediaCodec decoders.
+     */
+    fun setPaused(isPaused: Boolean) {
+        paused.set(isPaused)
+    }
+
     suspend fun getThumbnail(video: VideoItem): Bitmap? {
         memoryCache.get(video.uri)?.let { return it }
+        if (paused.get()) return null
         if (video.sourceType != MediaSourceType.LOCAL && video.sourceType != MediaSourceType.USB) {
             return null
         }
 
-        // Deduplicate concurrent requests for the same video URI while scrolling fast
         val existing = inFlight[video.uri]
         if (existing != null) {
             return existing.await()
@@ -61,6 +72,7 @@ class VideoThumbnailCache(private val context: Context) {
 
         return try {
             val bitmap = withContext(decodeDispatcher) {
+                if (paused.get()) return@withContext null
                 loadFromDiskCache(video.uri) ?: extractAndCache(video)
             }
             bitmap?.also { memoryCache.put(video.uri, it) }
@@ -74,97 +86,67 @@ class VideoThumbnailCache(private val context: Context) {
         }
     }
 
+    /**
+     * Fetches lightweight image artwork (e.g. DLNA/UPnP posters) ONLY.
+     * Never opens remote video streams with MediaMetadataRetriever, which would saturate
+     * network bandwidth and block hardware MediaCodec slots when opening videos.
+     */
     suspend fun getRemotePreview(uriString: String, artworkUrl: String? = null): Bitmap? {
-        val cacheKey = artworkUrl ?: uriString
-        memoryCache.get(cacheKey)?.let { return it }
+        if (artworkUrl.isNullOrBlank()) return null
+        memoryCache.get(artworkUrl)?.let { return it }
+        if (paused.get()) return null
 
-        val isHttpVideo = uriString.startsWith("http://", ignoreCase = true) ||
-            uriString.startsWith("https://", ignoreCase = true)
-        if (artworkUrl.isNullOrBlank() && !isHttpVideo) {
-            return null
-        }
-
-        val existing = inFlight[cacheKey]
+        val existing = inFlight[artworkUrl]
         if (existing != null) {
             return existing.await()
         }
 
         val deferred = CompletableDeferred<Bitmap?>()
-        val raced = inFlight.putIfAbsent(cacheKey, deferred)
+        val raced = inFlight.putIfAbsent(artworkUrl, deferred)
         if (raced != null) {
             return raced.await()
         }
 
         return try {
             val bitmap = withContext(decodeDispatcher) {
-                loadFromDiskCache(cacheKey) ?: fetchRemotePreview(uriString, artworkUrl)?.also { bmp ->
-                    saveToDiskCache(cacheKey, bmp)
+                if (paused.get()) return@withContext null
+                loadFromDiskCache(artworkUrl) ?: fetchArtworkImage(artworkUrl)?.also { bmp ->
+                    saveToDiskCache(artworkUrl, bmp)
                 }
             }
-            bitmap?.also { memoryCache.put(cacheKey, it) }
+            bitmap?.also { memoryCache.put(artworkUrl, it) }
             deferred.complete(bitmap)
             bitmap
         } catch (_: Throwable) {
             deferred.complete(null)
             null
         } finally {
-            inFlight.remove(cacheKey, deferred)
+            inFlight.remove(artworkUrl, deferred)
         }
     }
 
-    private fun fetchRemotePreview(uriString: String, artworkUrl: String?): Bitmap? {
-        // 1. Prefer DLNA/UPnP artwork image if advertised by the server
-        if (!artworkUrl.isNullOrBlank()) {
-            val art = runCatching {
-                val conn = (URL(artworkUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 3_000
-                    readTimeout = 3_000
-                    instanceFollowRedirects = true
-                }
-                conn.inputStream.use { input ->
-                    val opts = BitmapFactory.Options().apply {
-                        inPreferredConfig = Bitmap.Config.RGB_565
-                    }
-                    BitmapFactory.decodeStream(input, null, opts)
-                }
-            }.getOrNull()
-            if (art != null) {
-                val compact = toCompactRgb565(art)
-                if (compact !== art) art.recycle()
-                return compact
+    private fun fetchArtworkImage(artworkUrl: String): Bitmap? {
+        val art = runCatching {
+            val conn = (URL(artworkUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 1_500
+                readTimeout = 1_500
+                instanceFollowRedirects = true
             }
-        }
+            conn.inputStream.use { input ->
+                val opts = BitmapFactory.Options().apply {
+                    inPreferredConfig = Bitmap.Config.RGB_565
+                }
+                BitmapFactory.decodeStream(input, null, opts)
+            }
+        }.getOrNull() ?: return null
 
-        // 2. Fallback: extract a remote video frame for HTTP/HTTPS media streams
-        if (uriString.startsWith("http://", ignoreCase = true) ||
-            uriString.startsWith("https://", ignoreCase = true)
-        ) {
-            val retriever = MediaMetadataRetriever()
-            return try {
-                retriever.setDataSource(uriString, emptyMap())
-                val raw = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                    retriever.getScaledFrameAtTime(
-                        3_000_000L,
-                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                        360,
-                        202
-                    )
-                } else {
-                    retriever.getFrameAtTime(3_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                } ?: return null
-                val compact = toCompactRgb565(raw)
-                if (compact !== raw) raw.recycle()
-                compact
-            } catch (_: Throwable) {
-                null
-            } finally {
-                runCatching { retriever.release() }
-            }
-        }
-        return null
+        val compact = toCompactRgb565(art)
+        if (compact !== art) art.recycle()
+        return compact
     }
 
     private fun extractAndCache(video: VideoItem): Bitmap? {
+        if (paused.get()) return null
         val raw = runCatching {
             val uri = Uri.parse(video.uri)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri.scheme == "content") {
@@ -183,6 +165,7 @@ class VideoThumbnailCache(private val context: Context) {
     }
 
     private fun extractFrame(video: VideoItem): Bitmap? {
+        if (paused.get()) return null
         val retriever = MediaMetadataRetriever()
         return try {
             if (!video.filePath.isNullOrBlank()) {

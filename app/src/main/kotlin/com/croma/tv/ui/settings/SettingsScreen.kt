@@ -80,19 +80,6 @@ fun SettingsScreen(
                 )
             }
 
-            item(key = "ndk_codec") {
-                TvFocusableRow(
-                    title = "Priorizar decodificador NDK (Zero-Copy 4K/HEVC/AV1)",
-                    subtitle = "Reduce latencia y uso de memoria usando MediaCodec NDK nativo antes de software",
-                    icon = Icons.Rounded.Memory,
-                    trailingText = if (settings.preferNdkMediaCodec) "Activado" else "Desactivado",
-                    selected = settings.preferNdkMediaCodec,
-                    onClick = {
-                        onUpdateSettings { it.copy(preferNdkMediaCodec = !it.preferNdkMediaCodec) }
-                    }
-                )
-            }
-
             item(key = "drop_late") {
                 TvFocusableRow(
                     title = "Modo alto rendimiento (saltar fotogramas tardíos)",

@@ -86,7 +86,7 @@ data class CromaSettings(
     val subtitleColor: SubtitleColor = SubtitleColor.WHITE,
     val subtitleBackground: Boolean = true,
     val subtitleEncoding: String = "UTF-8",
-    val networkCachingMs: Int = 1500,
+    val networkCachingMs: Int = 1000,
     val audioPassthrough: Boolean = false,
     val defaultAspectMode: AspectMode = AspectMode.BEST_FIT,
     val videoViewMode: VideoViewMode = VideoViewMode.PREVIEWS,

@@ -1,4 +1,4 @@
-# Croma — Reproductor de Video para Android TV (v1.2)
+# Croma — Reproductor de Video para Android TV (v1.2.1)
 
 Creado por **Mario Muñoz**.
 

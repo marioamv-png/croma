@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import com.croma.tv.data.CromaPreferencesRepository
 import com.croma.tv.data.LocalMediaRepository
+import com.croma.tv.data.VideoThumbnailCache
 import com.croma.tv.model.AspectMode
 import com.croma.tv.model.ChapterInfo
 import com.croma.tv.model.CromaSettings
@@ -34,6 +35,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
@@ -43,10 +47,12 @@ import org.videolan.libvlc.util.VLCVideoLayout
 class VlcPlayerController(
     private val context: Context,
     private val preferencesRepository: CromaPreferencesRepository,
-    private val localMediaRepository: LocalMediaRepository
+    private val localMediaRepository: LocalMediaRepository,
+    private val thumbnailCache: VideoThumbnailCache
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val engineMutex = Mutex()
 
     private var libVlc: LibVLC? = null
     private var mediaPlayer: MediaPlayer? = null
@@ -58,6 +64,7 @@ class VlcPlayerController(
     private var seekPreviewJob: Job? = null
     private var sleepTimerJob: Job? = null
     private var metadataRefreshJob: Job? = null
+    private var auxiliaryLoadJob: Job? = null
     private var progressSaveTick: Long = 0L
     private var lastUiTimeEmitMs: Long = 0L
     private var pendingSeekAfterOpenMs: Long? = null
@@ -104,163 +111,186 @@ class VlcPlayerController(
         attachedLayout = null
     }
 
+    /**
+     * Pre-warms native LibVLC on a background thread at app launch so opening the very first
+     * video is instantaneous with zero UI stall.
+     */
+    fun prewarmEngine() {
+        scope.launch {
+            ensureEngineInitializedAsync(forceRecreate = false)
+        }
+    }
+
     fun startPlayback(
         video: VideoItem,
         queue: List<VideoItem> = listOf(video),
         startPositionOverrideMs: Long? = null,
         shuffle: Boolean? = null
     ) {
-        scope.launch {
-            currentSettings = preferencesRepository.settingsFlow.first()
-            val normalizedQueue = if (queue.any { it.uri == video.uri }) queue else listOf(video) + queue
-            val index = normalizedQueue.indexOfFirst { it.uri == video.uri }.coerceAtLeast(0)
+        // Pause background thumbnail extraction immediately so LibVLC gets full CPU/IO/MediaCodec priority
+        thumbnailCache.setPaused(true)
+        auxiliaryLoadJob?.cancel()
 
-            val savedProgress = if (currentSettings.saveHistory) {
-                preferencesRepository.getProgressForUri(video.uri)
-            } else null
+        val settings = currentSettings
+        val normalizedQueue = if (queue.any { it.uri == video.uri }) queue else listOf(video) + queue
+        val index = normalizedQueue.indexOfFirst { it.uri == video.uri }.coerceAtLeast(0)
+
+        _uiState.update {
+            it.copy(
+                currentVideo = video,
+                queue = normalizedQueue,
+                currentQueueIndex = index,
+                shuffleEnabled = shuffle ?: it.shuffleEnabled,
+                isPlaying = false,
+                isBuffering = true,
+                bufferingPercent = 0f,
+                isEnded = false,
+                errorMessage = null,
+                currentPositionMs = startPositionOverrideMs ?: 0L,
+                durationMs = video.durationMs,
+                playbackRate = 1.0f,
+                aspectMode = settings.defaultAspectMode,
+                audioDelayMs = 0L,
+                subtitleDelayMs = 0L,
+                abLoopStartMs = null,
+                abLoopEndMs = null,
+                activePanel = PlayerSidePanel.NONE,
+                hudVisible = true,
+                pendingResumePositionMs = null,
+                availableExternalSubtitles = emptyList(),
+                bookmarks = emptyList(),
+                techInfo = MediaTechInfo(
+                    title = video.title,
+                    uri = video.uri,
+                    hwAcceleration = (it.hwDecodingOverride ?: settings.hwDecodingMode).label
+                )
+            )
+        }
+
+        pendingSeekAfterOpenMs = startPositionOverrideMs
+        pendingExternalSubtitle = if (settings.autoLoadSubtitles) video.externalSubtitleUri else null
+
+        // Launch playback IMMEDIATELY without blocking on DataStore or filesystem subtitle scans
+        scope.launch {
+            ensureEngineInitializedAsync(forceRecreate = false)
+            loadAndPlayMedia(video)
+        }
+
+        // Load resume progress, bookmarks, and nearby external subtitles in parallel in the background
+        auxiliaryLoadJob = scope.launch {
+            if (startPositionOverrideMs == null && settings.saveHistory && settings.resumeBehavior != ResumeBehavior.NEVER) {
+                val savedProgress = preferencesRepository.getProgressForUri(video.uri)
+                if (_uiState.value.currentVideo?.uri == video.uri && savedProgress != null && !savedProgress.isCompleted && savedProgress.positionMs > 5_000L) {
+                    if (settings.resumeBehavior == ResumeBehavior.ASK && savedProgress.positionMs > 10_000L) {
+                        _uiState.update { it.copy(pendingResumePositionMs = savedProgress.positionMs) }
+                    } else if (settings.resumeBehavior == ResumeBehavior.ALWAYS) {
+                        val mp = mediaPlayer
+                        if (mp != null && mp.isPlaying) {
+                            mp.time = savedProgress.positionMs
+                            showStatusToast("Reanudado en ${FormatUtils.formatTime(savedProgress.positionMs)}")
+                        } else {
+                            pendingSeekAfterOpenMs = savedProgress.positionMs
+                        }
+                    }
+                    if (settings.autoLoadSubtitles && pendingExternalSubtitle == null && savedProgress.externalSubtitleUri != null) {
+                        loadExternalSubtitle(savedProgress.externalSubtitleUri, announce = false)
+                    }
+                }
+            }
+
             val allBookmarks = preferencesRepository.bookmarksFlow.first()
                 .filter { it.mediaUri == video.uri }
                 .sortedBy { it.positionMs }
+            if (_uiState.value.currentVideo?.uri == video.uri) {
+                _uiState.update { it.copy(bookmarks = allBookmarks) }
+            }
+
             val nearbySubs = localMediaRepository.findSubtitlesNearVideo(video.filePath)
-
-            val shouldAskResume = startPositionOverrideMs == null &&
-                currentSettings.resumeBehavior == ResumeBehavior.ASK &&
-                savedProgress != null &&
-                !savedProgress.isCompleted &&
-                savedProgress.positionMs > 10_000L
-
-            val initialSeekMs = when {
-                startPositionOverrideMs != null -> startPositionOverrideMs
-                currentSettings.resumeBehavior == ResumeBehavior.ALWAYS &&
-                    savedProgress != null &&
-                    !savedProgress.isCompleted &&
-                    savedProgress.positionMs > 5_000L -> savedProgress.positionMs
-                else -> null
+            if (_uiState.value.currentVideo?.uri == video.uri) {
+                _uiState.update { it.copy(availableExternalSubtitles = nearbySubs) }
             }
-
-            _uiState.update {
-                it.copy(
-                    currentVideo = video,
-                    queue = normalizedQueue,
-                    currentQueueIndex = index,
-                    shuffleEnabled = shuffle ?: it.shuffleEnabled,
-                    isPlaying = false,
-                    isBuffering = true,
-                    bufferingPercent = 0f,
-                    isEnded = false,
-                    errorMessage = null,
-                    currentPositionMs = initialSeekMs ?: 0L,
-                    durationMs = video.durationMs,
-                    playbackRate = 1.0f,
-                    aspectMode = currentSettings.defaultAspectMode,
-                    audioDelayMs = 0L,
-                    subtitleDelayMs = 0L,
-                    abLoopStartMs = null,
-                    abLoopEndMs = null,
-                    activePanel = PlayerSidePanel.NONE,
-                    hudVisible = true,
-                    pendingResumePositionMs = if (shouldAskResume) savedProgress.positionMs else null,
-                    availableExternalSubtitles = nearbySubs,
-                    bookmarks = allBookmarks,
-                    techInfo = MediaTechInfo(
-                        title = video.title,
-                        uri = video.uri,
-                        hwAcceleration = (it.hwDecodingOverride ?: currentSettings.hwDecodingMode).label
-                    )
-                )
-            }
-
-            pendingSeekAfterOpenMs = initialSeekMs
-            pendingExternalSubtitle = if (currentSettings.autoLoadSubtitles) {
-                video.externalSubtitleUri ?: savedProgress?.externalSubtitleUri
-            } else {
-                null
-            }
-
-            ensureEngineInitialized()
-            loadAndPlayMedia(video)
         }
     }
 
-    private fun ensureEngineInitialized(forceRecreate: Boolean = false) {
-        if (!forceRecreate && libVlc != null && mediaPlayer != null) return
+    private suspend fun ensureEngineInitializedAsync(forceRecreate: Boolean = false) {
+        engineMutex.withLock {
+            if (!forceRecreate && libVlc != null && mediaPlayer != null) return
 
-        releaseEngineOnly()
+            releaseEngineOnly()
 
-        val adjustments = _uiState.value.videoAdjustments
-        val hwMode = _uiState.value.hwDecodingOverride ?: currentSettings.hwDecodingMode
-        val options = arrayListOf(
-            "--network-caching=${currentSettings.networkCachingMs}",
-            "--file-caching=400",
-            "--live-caching=${currentSettings.networkCachingMs}",
-            "--avcodec-fast",
-            "--avcodec-threads=0",
-            "--avcodec-skiploopfilter=1",
-            "--clock-jitter=0",
-            "--clock-synchro=0",
-            "--http-reconnect",
-            "--deinterlace=${currentSettings.deinterlaceMode.vlcValue}",
-            "--deinterlace-mode=yadif",
-            "--subsdec-encoding=${currentSettings.subtitleEncoding}",
-            "--freetype-rel-fontsize=${currentSettings.subtitleSize.vlcRelSize}",
-            "--freetype-color=${currentSettings.subtitleColor.vlcColorInt}",
-            "--freetype-background-opacity=${if (currentSettings.subtitleBackground) 160 else 0}",
-            "--freetype-outline-thickness=3",
-            "--aout=audiotrack",
-            "--audio-time-stretch"
-        )
-
-        if (hwMode != HwDecodingMode.DISABLED && currentSettings.preferNdkMediaCodec) {
-            options += "--codec=mediacodec_ndk,mediacodec_jni,all"
-        }
-
-        if (currentSettings.dropLateFrames) {
-            options += "--drop-late-frames"
-            options += "--skip-frames"
-        } else {
-            options += "--no-drop-late-frames"
-            options += "--no-skip-frames"
-        }
-
-        if (currentSettings.audioPassthrough) {
-            options += "--spdif"
-        }
-
-        if (adjustments.enabled) {
-            options += "--video-filter=adjust"
-            options += "--brightness=${adjustments.brightness}"
-            options += "--contrast=${adjustments.contrast}"
-            options += "--saturation=${adjustments.saturation}"
-            options += "--gamma=${adjustments.gamma}"
-            options += "--hue=${adjustments.hue}"
-        }
-
-        val vlc = LibVLC(context, options)
-        val mp = MediaPlayer(vlc)
-        libVlc = vlc
-        mediaPlayer = mp
-
-        initEqualizerPresets()
-
-        attachedLayout?.let { layout ->
-            runCatching { mp.attachViews(layout, null, true, false) }
-        }
-
-        mp.setEventListener { event ->
-            mainHandler.post { handleVlcEvent(event) }
-        }
-
-        if (mediaSession == null) {
-            mediaSession = CromaMediaSession(
-                context = context,
-                onPlay = { play() },
-                onPause = { pause() },
-                onFastForward = { seekBySeconds(currentSettings.seekStepSeconds) },
-                onRewind = { seekBySeconds(-currentSettings.seekStepSeconds) },
-                onNext = { playNextInQueue() },
-                onPrevious = { playPreviousInQueue() },
-                onSeekTo = { seekTo(it) }
+            val adjustments = _uiState.value.videoAdjustments
+            val settings = currentSettings
+            val options = arrayListOf(
+                "--network-caching=${settings.networkCachingMs}",
+                "--file-caching=250",
+                "--live-caching=${settings.networkCachingMs}",
+                "--avcodec-fast",
+                "--avcodec-threads=0",
+                "--http-reconnect",
+                "--deinterlace=${settings.deinterlaceMode.vlcValue}",
+                "--deinterlace-mode=yadif",
+                "--subsdec-encoding=${settings.subtitleEncoding}",
+                "--freetype-rel-fontsize=${settings.subtitleSize.vlcRelSize}",
+                "--freetype-color=${settings.subtitleColor.vlcColorInt}",
+                "--freetype-background-opacity=${if (settings.subtitleBackground) 160 else 0}",
+                "--freetype-outline-thickness=3",
+                "--aout=audiotrack",
+                "--audio-time-stretch"
             )
+
+            if (settings.dropLateFrames) {
+                options += "--drop-late-frames"
+                options += "--skip-frames"
+            } else {
+                options += "--no-drop-late-frames"
+                options += "--no-skip-frames"
+            }
+
+            if (settings.audioPassthrough) {
+                options += "--spdif"
+            }
+
+            if (adjustments.enabled) {
+                options += "--video-filter=adjust"
+                options += "--brightness=${adjustments.brightness}"
+                options += "--contrast=${adjustments.contrast}"
+                options += "--saturation=${adjustments.saturation}"
+                options += "--gamma=${adjustments.gamma}"
+                options += "--hue=${adjustments.hue}"
+            }
+
+            // Initialize heavy native LibVLC modules off the Main thread
+            val (vlc, mp) = withContext(Dispatchers.Default) {
+                val createdVlc = LibVLC(context, options)
+                val createdMp = MediaPlayer(createdVlc)
+                createdVlc to createdMp
+            }
+
+            libVlc = vlc
+            mediaPlayer = mp
+
+            initEqualizerPresets()
+
+            attachedLayout?.let { layout ->
+                runCatching { mp.attachViews(layout, null, true, false) }
+            }
+
+            mp.setEventListener { event ->
+                mainHandler.post { handleVlcEvent(event) }
+            }
+
+            if (mediaSession == null) {
+                mediaSession = CromaMediaSession(
+                    context = context,
+                    onPlay = { play() },
+                    onPause = { pause() },
+                    onFastForward = { seekBySeconds(currentSettings.seekStepSeconds) },
+                    onRewind = { seekBySeconds(-currentSettings.seekStepSeconds) },
+                    onNext = { playNextInQueue() },
+                    onPrevious = { playPreviousInQueue() },
+                    onSeekTo = { seekTo(it) }
+                )
+            }
         }
     }
 
@@ -334,18 +364,8 @@ class VlcPlayerController(
 
         val hwMode = _uiState.value.hwDecodingOverride ?: currentSettings.hwDecodingMode
         when (hwMode) {
-            HwDecodingMode.AUTOMATIC -> {
-                media.setHWDecoderEnabled(true, false)
-                if (currentSettings.preferNdkMediaCodec) {
-                    media.addOption(":codec=mediacodec_ndk,mediacodec_jni,all")
-                }
-            }
-            HwDecodingMode.FULL -> {
-                media.setHWDecoderEnabled(true, true)
-                if (currentSettings.preferNdkMediaCodec) {
-                    media.addOption(":codec=mediacodec_ndk,mediacodec_jni,all")
-                }
-            }
+            HwDecodingMode.AUTOMATIC -> media.setHWDecoderEnabled(true, false)
+            HwDecodingMode.FULL -> media.setHWDecoderEnabled(true, true)
             HwDecodingMode.DECODING_ONLY -> {
                 media.setHWDecoderEnabled(true, false)
                 media.addOption(":no-mediacodec-dr")
@@ -357,7 +377,7 @@ class VlcPlayerController(
             }
         }
         media.addOption(":network-caching=${currentSettings.networkCachingMs}")
-        media.addOption(":file-caching=400")
+        media.addOption(":file-caching=250")
 
         mp.media = media
         media.release()
@@ -1010,12 +1030,14 @@ class VlcPlayerController(
         val video = _uiState.value.currentVideo ?: return
         val resumePos = _uiState.value.currentPositionMs
         pendingSeekAfterOpenMs = resumePos
-        ensureEngineInitialized(forceRecreate = true)
-        loadAndPlayMedia(video)
-        showStatusToast(
-            if (_uiState.value.videoAdjustments.enabled) "Filtros de imagen aplicados"
-            else "Filtros de imagen restablecidos"
-        )
+        scope.launch {
+            ensureEngineInitializedAsync(forceRecreate = true)
+            loadAndPlayMedia(video)
+            showStatusToast(
+                if (_uiState.value.videoAdjustments.enabled) "Filtros de imagen aplicados"
+                else "Filtros de imagen restablecidos"
+            )
+        }
     }
 
     fun openSidePanel(panel: PlayerSidePanel) {
@@ -1087,8 +1109,10 @@ class VlcPlayerController(
 
     fun stopAndReset() {
         persistCurrentProgress()
+        auxiliaryLoadJob?.cancel()
         sleepTimerJob?.cancel()
         runCatching { mediaPlayer?.stop() }
+        thumbnailCache.setPaused(false)
         _uiState.update {
             it.copy(
                 isPlaying = false,
@@ -1114,10 +1138,12 @@ class VlcPlayerController(
 
     fun release() {
         persistCurrentProgress()
+        auxiliaryLoadJob?.cancel()
         sleepTimerJob?.cancel()
         toastJob?.cancel()
         seekPreviewJob?.cancel()
         metadataRefreshJob?.cancel()
+        thumbnailCache.setPaused(false)
         releaseEngineOnly()
         mediaSession?.release()
         mediaSession = null
