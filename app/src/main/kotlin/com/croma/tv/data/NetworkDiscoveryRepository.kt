@@ -158,13 +158,16 @@ class NetworkDiscoveryRepository(private val context: Context) {
                                         LocalMediaRepository.isSubtitleFileName(rawName) -> BrowserEntryType.SUBTITLE
                                         else -> BrowserEntryType.VIDEO
                                     }
+                                    val artworkUrl = child.getMeta(IMedia.Meta.ArtworkURL)
+                                        ?.takeIf { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
                                     synchronized(collected) {
                                         collected[uriStr] = BrowserEntry(
                                             id = "net_${uriStr.hashCode()}",
                                             name = rawName,
                                             pathOrUri = uriStr,
                                             type = entryType,
-                                            subtitleHint = if (isDir) "Carpeta de red" else rawName.substringAfterLast('.', "STREAM").uppercase()
+                                            subtitleHint = if (isDir) "Carpeta de red" else rawName.substringAfterLast('.', "STREAM").uppercase(),
+                                            artworkUrl = artworkUrl
                                         )
                                     }
                                 }

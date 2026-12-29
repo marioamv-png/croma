@@ -157,7 +157,8 @@ data class BrowserEntry(
     val type: BrowserEntryType,
     val sizeBytes: Long = 0L,
     val childCount: Int? = null,
-    val subtitleHint: String? = null
+    val subtitleHint: String? = null,
+    val artworkUrl: String? = null
 )
 
 enum class VideoSortOrder(val label: String) {

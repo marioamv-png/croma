@@ -16,6 +16,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
@@ -70,6 +72,96 @@ class VideoThumbnailCache(private val context: Context) {
         } finally {
             inFlight.remove(video.uri, deferred)
         }
+    }
+
+    suspend fun getRemotePreview(uriString: String, artworkUrl: String? = null): Bitmap? {
+        val cacheKey = artworkUrl ?: uriString
+        memoryCache.get(cacheKey)?.let { return it }
+
+        val isHttpVideo = uriString.startsWith("http://", ignoreCase = true) ||
+            uriString.startsWith("https://", ignoreCase = true)
+        if (artworkUrl.isNullOrBlank() && !isHttpVideo) {
+            return null
+        }
+
+        val existing = inFlight[cacheKey]
+        if (existing != null) {
+            return existing.await()
+        }
+
+        val deferred = CompletableDeferred<Bitmap?>()
+        val raced = inFlight.putIfAbsent(cacheKey, deferred)
+        if (raced != null) {
+            return raced.await()
+        }
+
+        return try {
+            val bitmap = withContext(decodeDispatcher) {
+                loadFromDiskCache(cacheKey) ?: fetchRemotePreview(uriString, artworkUrl)?.also { bmp ->
+                    saveToDiskCache(cacheKey, bmp)
+                }
+            }
+            bitmap?.also { memoryCache.put(cacheKey, it) }
+            deferred.complete(bitmap)
+            bitmap
+        } catch (_: Throwable) {
+            deferred.complete(null)
+            null
+        } finally {
+            inFlight.remove(cacheKey, deferred)
+        }
+    }
+
+    private fun fetchRemotePreview(uriString: String, artworkUrl: String?): Bitmap? {
+        // 1. Prefer DLNA/UPnP artwork image if advertised by the server
+        if (!artworkUrl.isNullOrBlank()) {
+            val art = runCatching {
+                val conn = (URL(artworkUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 3_000
+                    readTimeout = 3_000
+                    instanceFollowRedirects = true
+                }
+                conn.inputStream.use { input ->
+                    val opts = BitmapFactory.Options().apply {
+                        inPreferredConfig = Bitmap.Config.RGB_565
+                    }
+                    BitmapFactory.decodeStream(input, null, opts)
+                }
+            }.getOrNull()
+            if (art != null) {
+                val compact = toCompactRgb565(art)
+                if (compact !== art) art.recycle()
+                return compact
+            }
+        }
+
+        // 2. Fallback: extract a remote video frame for HTTP/HTTPS media streams
+        if (uriString.startsWith("http://", ignoreCase = true) ||
+            uriString.startsWith("https://", ignoreCase = true)
+        ) {
+            val retriever = MediaMetadataRetriever()
+            return try {
+                retriever.setDataSource(uriString, emptyMap())
+                val raw = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                    retriever.getScaledFrameAtTime(
+                        3_000_000L,
+                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                        360,
+                        202
+                    )
+                } else {
+                    retriever.getFrameAtTime(3_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                } ?: return null
+                val compact = toCompactRgb565(raw)
+                if (compact !== raw) raw.recycle()
+                compact
+            } catch (_: Throwable) {
+                null
+            } finally {
+                runCatching { retriever.release() }
+            }
+        }
+        return null
     }
 
     private fun extractAndCache(video: VideoItem): Bitmap? {

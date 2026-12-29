@@ -1,54 +1,77 @@
 package com.croma.tv.ui.network
 
+import android.graphics.Bitmap
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Radar
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material.icons.rounded.Stream
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.croma.tv.data.VideoThumbnailCache
 import com.croma.tv.model.BrowserEntry
 import com.croma.tv.model.BrowserEntryType
 import com.croma.tv.model.NetworkProtocol
 import com.croma.tv.model.NetworkServer
+import com.croma.tv.model.NetworkViewMode
 import com.croma.tv.ui.components.SectionHeader
+import com.croma.tv.ui.components.SmallBadge
 import com.croma.tv.ui.components.TvActionButton
 import com.croma.tv.ui.components.TvFocusableRow
 import com.croma.tv.ui.components.TvIconButton
@@ -88,10 +111,14 @@ fun NetworkScreen(
     remoteEntries: List<BrowserEntry>,
     remoteLoading: Boolean,
     remoteError: String?,
+    networkViewMode: NetworkViewMode,
+    thumbnailCache: VideoThumbnailCache,
+    onNetworkViewModeChange: (NetworkViewMode) -> Unit,
     onScanLan: () -> Unit,
     onBrowseRemote: (String) -> Unit,
     onNavigateRemoteBack: () -> Unit,
     onPlayRemoteEntry: (BrowserEntry) -> Unit,
+    onPlayRemoteFolderShuffled: () -> Unit,
     onPlayStreamUrl: (String, String) -> Unit,
     onSaveServer: (NetworkServer) -> Unit,
     onDeleteServer: (String) -> Unit
@@ -105,21 +132,57 @@ fun NetworkScreen(
             .padding(horizontal = 28.dp, vertical = 22.dp)
     ) {
         if (remoteBrowserUri != null) {
+            val hasRemoteVideos = remoteEntries.any { it.type == BrowserEntryType.VIDEO }
+
             // Remote Network Directory Browser (SMB / FTP / SFTP / NFS / UPnP)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                TvActionButton(
-                    text = "Atrás",
-                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                    onClick = onNavigateRemoteBack
-                )
-                SectionHeader(
-                    title = "Explorador de Red",
-                    subtitle = remoteBrowserUri
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    TvActionButton(
+                        text = "Atrás",
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        onClick = onNavigateRemoteBack
+                    )
+                    SectionHeader(
+                        title = "Explorador de Red",
+                        subtitle = remoteBrowserUri
+                    )
+                }
+
+                Spacer(Modifier.width(12.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (hasRemoteVideos) {
+                        TvActionButton(
+                            text = "Aleatorio",
+                            icon = Icons.Rounded.Shuffle,
+                            accent = true,
+                            onClick = onPlayRemoteFolderShuffled
+                        )
+                    }
+                    TvActionButton(
+                        text = "Lista",
+                        icon = Icons.AutoMirrored.Rounded.ViewList,
+                        selected = networkViewMode == NetworkViewMode.LIST,
+                        onClick = { onNetworkViewModeChange(NetworkViewMode.LIST) }
+                    )
+                    TvActionButton(
+                        text = "Iconos con vista previa",
+                        icon = Icons.Rounded.GridView,
+                        selected = networkViewMode == NetworkViewMode.ICONS_PREVIEW,
+                        onClick = { onNetworkViewModeChange(NetworkViewMode.ICONS_PREVIEW) }
+                    )
+                }
             }
 
             Spacer(Modifier.height(18.dp))
@@ -157,24 +220,63 @@ fun NetworkScreen(
                     }
                 }
                 else -> {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(bottom = 28.dp)
-                    ) {
-                        items(remoteEntries, key = { it.id }) { entry ->
-                            TvFocusableRow(
-                                title = entry.name,
-                                subtitle = entry.subtitleHint ?: entry.pathOrUri,
-                                icon = if (entry.type == BrowserEntryType.DIRECTORY) Icons.Rounded.Folder else Icons.Rounded.Movie,
-                                trailingText = if (entry.type == BrowserEntryType.DIRECTORY) "Abrir" else "Reproducir",
-                                onClick = {
-                                    if (entry.type == BrowserEntryType.DIRECTORY) {
-                                        onBrowseRemote(entry.pathOrUri)
-                                    } else {
-                                        onPlayRemoteEntry(entry)
+                    when (networkViewMode) {
+                        NetworkViewMode.LIST -> {
+                            LazyColumn(
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                contentPadding = PaddingValues(bottom = 28.dp)
+                            ) {
+                                items(remoteEntries, key = { it.id }) { entry ->
+                                    NetworkEntryListRow(
+                                        entry = entry,
+                                        thumbnailCache = thumbnailCache,
+                                        onClick = {
+                                            if (entry.type == BrowserEntryType.DIRECTORY) {
+                                                onBrowseRemote(entry.pathOrUri)
+                                            } else if (entry.type == BrowserEntryType.VIDEO) {
+                                                onPlayRemoteEntry(entry)
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        NetworkViewMode.ICONS_PREVIEW -> {
+                            val rows = remember(remoteEntries) { remoteEntries.chunked(4) }
+                            LazyColumn(
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                                contentPadding = PaddingValues(bottom = 28.dp)
+                            ) {
+                                items(
+                                    count = rows.size,
+                                    key = { idx -> "net_row_${rows[idx].first().id}" }
+                                ) { rowIdx ->
+                                    val rowItems = rows[rowIdx]
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                    ) {
+                                        rowItems.forEach { entry ->
+                                            NetworkEntryPreviewCard(
+                                                entry = entry,
+                                                thumbnailCache = thumbnailCache,
+                                                onClick = {
+                                                    if (entry.type == BrowserEntryType.DIRECTORY) {
+                                                        onBrowseRemote(entry.pathOrUri)
+                                                    } else if (entry.type == BrowserEntryType.VIDEO) {
+                                                        onPlayRemoteEntry(entry)
+                                                    }
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        repeat(4 - rowItems.size) {
+                                            Spacer(Modifier.weight(1f))
+                                        }
                                     }
                                 }
-                            )
+                            }
                         }
                     }
                 }
@@ -211,7 +313,33 @@ fun NetworkScreen(
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(14.dp))
+
+            // Quick View Selector for Network Explorer & Streams
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Vista de red:",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = CromaColors.TextSecondary
+                )
+                TvActionButton(
+                    text = "Lista",
+                    icon = Icons.AutoMirrored.Rounded.ViewList,
+                    selected = networkViewMode == NetworkViewMode.LIST,
+                    onClick = { onNetworkViewModeChange(NetworkViewMode.LIST) }
+                )
+                TvActionButton(
+                    text = "Iconos con vista previa",
+                    icon = Icons.Rounded.GridView,
+                    selected = networkViewMode == NetworkViewMode.ICONS_PREVIEW,
+                    onClick = { onNetworkViewModeChange(NetworkViewMode.ICONS_PREVIEW) }
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -290,7 +418,7 @@ fun NetworkScreen(
                     }
                 }
 
-                // Built-in Demo Streams (for instant testing on Android TV)
+                // Built-in Demo Streams (also follows Lista / Iconos con vista previa mode)
                 item(key = "sec_demo") {
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -299,14 +427,41 @@ fun NetworkScreen(
                         color = CromaColors.Cyan
                     )
                 }
-                items(BUILT_IN_DEMO_STREAMS, key = { it.uri }) { demo ->
-                    TvFocusableRow(
-                        title = demo.title,
-                        subtitle = demo.subtitle,
-                        icon = Icons.Rounded.PlayArrow,
-                        trailingText = "Probar",
-                        onClick = { onPlayStreamUrl(demo.uri, demo.title) }
+
+                val demoEntries = BUILT_IN_DEMO_STREAMS.map { demo ->
+                    BrowserEntry(
+                        id = "demo_${demo.uri.hashCode()}",
+                        name = demo.title,
+                        pathOrUri = demo.uri,
+                        type = BrowserEntryType.VIDEO,
+                        subtitleHint = demo.subtitle
                     )
+                }
+
+                if (networkViewMode == NetworkViewMode.ICONS_PREVIEW) {
+                    item(key = "demo_grid") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            demoEntries.forEach { entry ->
+                                NetworkEntryPreviewCard(
+                                    entry = entry,
+                                    thumbnailCache = thumbnailCache,
+                                    onClick = { onPlayStreamUrl(entry.pathOrUri, entry.name) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(demoEntries, key = { it.id }) { entry ->
+                        NetworkEntryListRow(
+                            entry = entry,
+                            thumbnailCache = thumbnailCache,
+                            onClick = { onPlayStreamUrl(entry.pathOrUri, entry.name) }
+                        )
+                    }
                 }
             }
         }
@@ -330,6 +485,268 @@ fun NetworkScreen(
                 onSaveServer(server)
             }
         )
+    }
+}
+
+@Composable
+private fun NetworkEntryListRow(
+    entry: BrowserEntry,
+    thumbnailCache: VideoThumbnailCache,
+    onClick: () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val scale by animateFloatAsState(if (isFocused) 1.015f else 1f, label = "netRowScale")
+
+    var bitmap by remember(entry.pathOrUri, entry.artworkUrl) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(entry.pathOrUri, entry.artworkUrl) {
+        if (entry.type == BrowserEntryType.VIDEO) {
+            bitmap = thumbnailCache.getRemotePreview(entry.pathOrUri, entry.artworkUrl)
+        }
+    }
+
+    val entryIcon = when (entry.type) {
+        BrowserEntryType.DIRECTORY -> Icons.Rounded.Folder
+        BrowserEntryType.SUBTITLE -> Icons.Rounded.Subtitles
+        else -> Icons.Rounded.Movie
+    }
+    val actionLabel = when (entry.type) {
+        BrowserEntryType.DIRECTORY -> "Abrir"
+        BrowserEntryType.SUBTITLE -> "Subtítulo"
+        else -> "Reproducir"
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .scale(scale)
+            .clip(RoundedCornerShape(14.dp))
+            .then(
+                if (isFocused) Modifier.border(2.dp, CromaColors.ChromaticGradient, RoundedCornerShape(14.dp))
+                else Modifier.border(1.dp, CromaColors.Divider, RoundedCornerShape(14.dp))
+            )
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .focusable(interactionSource = interactionSource),
+        color = if (isFocused) CromaColors.SurfaceFocused else CromaColors.Surface,
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(106.dp)
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(CromaColors.CardPlaceholderGradient),
+                contentAlignment = Alignment.Center
+            ) {
+                val bmp = bitmap
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = entry.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(
+                        imageVector = entryIcon,
+                        contentDescription = null,
+                        tint = if (entry.type == BrowserEntryType.DIRECTORY) CromaColors.Cyan else CromaColors.Cyan.copy(alpha = 0.65f),
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+                if (isFocused && entry.type == BrowserEntryType.VIDEO) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xCC07090F))
+                            .border(1.dp, CromaColors.Cyan, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = "Reproducir",
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = entry.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = CromaColors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = entry.subtitleHint ?: entry.pathOrUri,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CromaColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            SmallBadge(
+                text = actionLabel,
+                highlight = isFocused
+            )
+        }
+    }
+}
+
+@Composable
+private fun NetworkEntryPreviewCard(
+    entry: BrowserEntry,
+    thumbnailCache: VideoThumbnailCache,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val scale by animateFloatAsState(if (isFocused) 1.05f else 1f, label = "netCardScale")
+
+    var bitmap by remember(entry.pathOrUri, entry.artworkUrl) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(entry.pathOrUri, entry.artworkUrl) {
+        if (entry.type == BrowserEntryType.VIDEO) {
+            bitmap = thumbnailCache.getRemotePreview(entry.pathOrUri, entry.artworkUrl)
+        }
+    }
+
+    val badgeText = when (entry.type) {
+        BrowserEntryType.DIRECTORY -> "CARPETA"
+        BrowserEntryType.SUBTITLE -> "SUB"
+        else -> {
+            val ext = entry.pathOrUri.substringBefore('?').substringAfterLast('.', "")
+            if (ext.length in 2..5) ext.uppercase() else "STREAM"
+        }
+    }
+
+    Surface(
+        modifier = modifier
+            .scale(scale)
+            .clip(RoundedCornerShape(16.dp))
+            .then(
+                if (isFocused) Modifier.border(2.5.dp, CromaColors.ChromaticGradient, RoundedCornerShape(16.dp))
+                else Modifier.border(1.dp, CromaColors.Divider, RoundedCornerShape(16.dp))
+            )
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .focusable(interactionSource = interactionSource),
+        color = if (isFocused) CromaColors.SurfaceFocused else CromaColors.Surface,
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .background(CromaColors.CardPlaceholderGradient)
+            ) {
+                val bmp = bitmap
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = entry.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                if (entry.type == BrowserEntryType.DIRECTORY) CromaColors.SubtleChromaticSurface
+                                else CromaColors.CardPlaceholderGradient
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = when (entry.type) {
+                                BrowserEntryType.DIRECTORY -> Icons.Rounded.Folder
+                                BrowserEntryType.SUBTITLE -> Icons.Rounded.Subtitles
+                                else -> Icons.Rounded.Movie
+                            },
+                            contentDescription = null,
+                            tint = if (isFocused) Color.White else CromaColors.Cyan.copy(alpha = 0.7f),
+                            modifier = Modifier.size(46.dp)
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(CromaColors.CardBottomScrim)
+                )
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp)
+                ) {
+                    SmallBadge(
+                        text = badgeText,
+                        highlight = entry.type == BrowserEntryType.DIRECTORY || isFocused
+                    )
+                }
+
+                if (isFocused && entry.type == BrowserEntryType.VIDEO) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xCC07090F))
+                            .border(1.5.dp, CromaColors.Cyan, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = "Reproducir",
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text = entry.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = CromaColors.TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = entry.subtitleHint ?: if (entry.type == BrowserEntryType.DIRECTORY) "Carpeta de red" else "Video de red",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = CromaColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 

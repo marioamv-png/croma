@@ -324,10 +324,16 @@ private fun CromaTvShell(
                     remoteEntries = remoteEntries,
                     remoteLoading = remoteLoading,
                     remoteError = remoteError,
+                    networkViewMode = settings.networkViewMode,
+                    thumbnailCache = viewModel.thumbnailCache,
+                    onNetworkViewModeChange = { mode ->
+                        viewModel.updateSettings { it.copy(networkViewMode = mode) }
+                    },
                     onScanLan = { viewModel.startLanScan() },
                     onBrowseRemote = { viewModel.browseRemoteUri(it) },
                     onNavigateRemoteBack = { viewModel.navigateRemoteBack() },
                     onPlayRemoteEntry = { viewModel.playRemoteEntry(it) },
+                    onPlayRemoteFolderShuffled = { viewModel.playCurrentRemoteFolderShuffled() },
                     onPlayStreamUrl = { url, title -> viewModel.playStreamUrl(url, title) },
                     onSaveServer = { viewModel.saveNetworkServer(it) },
                     onDeleteServer = { viewModel.deleteNetworkServer(it) }

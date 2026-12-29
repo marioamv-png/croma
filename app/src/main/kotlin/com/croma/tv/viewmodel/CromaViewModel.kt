@@ -246,6 +246,13 @@ class CromaViewModel(application: Application) : AndroidViewModel(application) {
         openPlayer(target, queue.ifEmpty { listOf(target) })
     }
 
+    fun playCurrentRemoteFolderShuffled() {
+        val queue = _remoteEntries.value
+            .filter { it.type == BrowserEntryType.VIDEO }
+            .map { networkDiscoveryRepository.remoteEntryToVideoItem(it) }
+        playShuffled(queue)
+    }
+
     fun playStreamUrl(uri: String, title: String) {
         val cleanTitle = title.ifBlank {
             Uri.decode(uri.substringAfterLast('/').substringBefore('?')).ifBlank { "Stream de red" }

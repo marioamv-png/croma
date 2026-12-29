@@ -66,6 +66,12 @@ enum class VideoViewMode(val label: String) {
 }
 
 @Serializable
+enum class NetworkViewMode(val label: String) {
+    LIST("Lista"),
+    ICONS_PREVIEW("Iconos con vista previa")
+}
+
+@Serializable
 data class CromaSettings(
     val hwDecodingMode: HwDecodingMode = HwDecodingMode.AUTOMATIC,
     val preferNdkMediaCodec: Boolean = true,
@@ -84,6 +90,7 @@ data class CromaSettings(
     val audioPassthrough: Boolean = false,
     val defaultAspectMode: AspectMode = AspectMode.BEST_FIT,
     val videoViewMode: VideoViewMode = VideoViewMode.PREVIEWS,
+    val networkViewMode: NetworkViewMode = NetworkViewMode.ICONS_PREVIEW,
     val equalizerEnabled: Boolean = false,
     val equalizerPresetIndex: Int = 0
 )
