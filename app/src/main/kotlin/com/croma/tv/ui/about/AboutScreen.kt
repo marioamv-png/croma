@@ -98,7 +98,7 @@ fun AboutScreen() {
                                     ),
                                     color = CromaColors.TextPrimary
                                 )
-                                SmallBadge(text = "Versión 1.2.1", highlight = true)
+                                SmallBadge(text = "Versión 2.0", highlight = true)
                             }
                             Text(
                                 text = "Reproductor de Video Avanzado para Android TV",
@@ -134,7 +134,7 @@ fun AboutScreen() {
                     title = "Versión de la aplicación",
                     subtitle = "Compilación estable para Android TV (arm64-v8a · armeabi-v7a · x86_64)",
                     icon = Icons.Rounded.Info,
-                    trailingText = "Versión 1.2.1",
+                    trailingText = "Versión 2.0",
                     onClick = {}
                 )
             }

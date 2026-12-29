@@ -1,20 +1,15 @@
-# Croma — Reproductor de Video para Android TV (v1.2.1)
+# Croma — Reproductor de Video para Android TV (v2.0)
 
 Creado por **Mario Muñoz**.
 
-Reproductor de video para **Android TV** con paridad de funciones de video de VLC, construido en **Kotlin**, **Jetpack Compose para TV** y el motor nativo **VideoLAN LibVLC 3.7.8**.
+Reproductor de video para **Android TV** con paridad de funciones de video de VLC y diseño visual estilo **Disney+ Midnight Sapphire**, construido en **Kotlin**, **Jetpack Compose para TV** y el motor nativo **VideoLAN LibVLC 3.7.8**.
 
-## Características principales (v1.2)
-- **Motor VideoLAN LibVLC 3.7.8**: soporte nativo para MKV, MP4, AVI, TS/M2TS, WebM, MOV, FLV, WMV, VOB, H.264/HEVC 10-bit/AV1/VP9 y audio AC3/EAC3/DTS/TrueHD/Opus/FLAC.
-- **Pipeline de alto rendimiento**: prioridad a MediaCodec NDK (zero-copy 4K/HEVC/AV1), decodificación software multihilo, modo salto de fotogramas tardíos, compilación R8 + Resource Shrinking y caché en disco de miniaturas `RGB_565`.
-- **Vistas de biblioteca personalizables**: cambia entre **Vistas previas**, **Iconos** y **Lista** (además de vista por carpetas, ordenación, búsqueda y **reproducción aleatoria**).
-- **Reproductor completo para control remoto D-pad**:
-  - Línea de tiempo interactiva con control remoto (◀/▶, mantén pulsado para acelerar x2/x4, `OK` para reproducir/pausar, o clic/arrastre).
-  - Pistas de audio y subtítulos integrados + carga de archivos externos (`.srt`, `.ass`, `.vtt`, `.sub`).
-  - Sincronización de audio y subtítulos (±ms), velocidad (`0.25x`–`4.0x`), relación de aspecto y recorte (incluyendo 21:9 Cine).
-  - Capítulos MKV/MP4, marcadores personalizados, Ir a tiempo exacto, Bucle A-B, Repetición, Aleatorio, Temporizador de apagado, Ecualizador de 10 bandas y filtros de imagen.
-- **Explorador local/USB y Red**: almacenamiento interno, memorias USB, descubrimiento LAN (UPnP/DLNA/mDNS/SMB), servidores SMB/FTP/SFTP/NFS y flujos HTTP/HLS/DASH/RTSP.
-- **Privacidad**: sin pantallas de historial visibles y opción en Ajustes para guardar o no la posición de reproducción.
+## Novedades de la versión 2.0
+- **Diseño estilo Disney+ TV**: fondo radial Midnight Sapphire (`#0E111B` → `#1D2C54`), foco blanco luminoso de alta visibilidad, banner cinematográfico `CROMA+` y accesos rápidos *Brand Hub Tiles*.
+- **Subtítulos amigables + Búsqueda en línea sin API key**: panel de 3 pestañas (*Pistas*, *En línea*, *Estilo*) con limpieza automática de títulos y episodios (`S01E02`), descarga y aplicación en vivo vía Cinemeta + OpenSubtitles v3, vista previa visual de tamaño/color/fondo y sincronización rápida.
+- **Arranque instantáneo de videos**: precalentamiento asíncrono de LibVLC, pausa automática de miniaturas al reproducir, caché de disco `RGB_565` y compilación optimizada con R8 + Resource Shrinking.
+- **Vistas de biblioteca y red**: cambia entre **Vistas previas**, **Iconos** y **Lista** en Biblioteca, y entre **Lista** e **Iconos con vista previa** en el **Explorador de Red** (SMB, UPnP/DLNA, FTP, SFTP, NFS, HLS, DASH, RTSP).
+- **Control remoto completo**: línea de tiempo interactiva con D-pad (◀/▶ con aceleración al mantener pulsado), pistas de audio/subtítulos, velocidad `0.25x–4.0x`, relación de aspecto/recorte, capítulos, marcadores, Bucle A-B, Repetición, Aleatorio, Temporizador y Ecualizador de 10 bandas.
 
 ## Compilación
 ```powershell

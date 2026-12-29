@@ -772,7 +772,7 @@ fun PlayerScreen(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight()
-                .width(420.dp)
+                .width(470.dp)
         ) {
             PlayerSidePanelHost(
                 state = state,

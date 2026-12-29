@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import com.croma.tv.data.CromaPreferencesRepository
 import com.croma.tv.data.LocalMediaRepository
+import com.croma.tv.data.OnlineSubtitleRepository
 import com.croma.tv.data.VideoThumbnailCache
 import com.croma.tv.model.AspectMode
 import com.croma.tv.model.ChapterInfo
@@ -14,11 +15,15 @@ import com.croma.tv.model.EqualizerPresetInfo
 import com.croma.tv.model.EqualizerState
 import com.croma.tv.model.HwDecodingMode
 import com.croma.tv.model.MediaTechInfo
+import com.croma.tv.model.OnlineSubtitleLanguage
+import com.croma.tv.model.OnlineSubtitleResult
 import com.croma.tv.model.PlaybackProgress
 import com.croma.tv.model.PlayerSidePanel
 import com.croma.tv.model.PlayerUiState
 import com.croma.tv.model.RepeatMode
 import com.croma.tv.model.ResumeBehavior
+import com.croma.tv.model.SubtitleColor
+import com.croma.tv.model.SubtitleSize
 import com.croma.tv.model.TrackInfo
 import com.croma.tv.model.VideoAdjustments
 import com.croma.tv.model.VideoItem
@@ -48,7 +53,8 @@ class VlcPlayerController(
     private val context: Context,
     private val preferencesRepository: CromaPreferencesRepository,
     private val localMediaRepository: LocalMediaRepository,
-    private val thumbnailCache: VideoThumbnailCache
+    private val thumbnailCache: VideoThumbnailCache,
+    private val onlineSubtitleRepository: OnlineSubtitleRepository
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -78,6 +84,14 @@ class VlcPlayerController(
         scope.launch {
             preferencesRepository.settingsFlow.collect { settings ->
                 currentSettings = settings
+                _uiState.update {
+                    it.copy(
+                        subtitleSize = settings.subtitleSize,
+                        subtitleColor = settings.subtitleColor,
+                        subtitleBackground = settings.subtitleBackground,
+                        subtitleEncoding = settings.subtitleEncoding
+                    )
+                }
             }
         }
         scope.launch {
@@ -135,6 +149,7 @@ class VlcPlayerController(
         val normalizedQueue = if (queue.any { it.uri == video.uri }) queue else listOf(video) + queue
         val index = normalizedQueue.indexOfFirst { it.uri == video.uri }.coerceAtLeast(0)
 
+        val parsedSubQuery = OnlineSubtitleRepository.parseVideoQuery(video.title)
         _uiState.update {
             it.copy(
                 currentVideo = video,
@@ -159,6 +174,12 @@ class VlcPlayerController(
                 pendingResumePositionMs = null,
                 availableExternalSubtitles = emptyList(),
                 bookmarks = emptyList(),
+                onlineSubQuery = parsedSubQuery.cleanTitle,
+                onlineSubMatchedTitle = null,
+                onlineSubResults = emptyList(),
+                onlineSubError = null,
+                onlineSubSearching = false,
+                onlineSubDownloadingId = null,
                 techInfo = MediaTechInfo(
                     title = video.title,
                     uri = video.uri,
@@ -784,6 +805,112 @@ class VlcPlayerController(
             mainHandler.postDelayed({ refreshTracksAndChapters() }, 500L)
         } else if (announce) {
             showStatusToast("No se pudo cargar el subtítulo externo")
+        }
+    }
+
+    fun setOnlineSubtitleQuery(query: String) {
+        _uiState.update { it.copy(onlineSubQuery = query) }
+    }
+
+    fun setOnlineSubtitleLanguage(language: OnlineSubtitleLanguage) {
+        _uiState.update { it.copy(onlineSubLanguage = language) }
+        if (_uiState.value.onlineSubQuery.isNotBlank() && _uiState.value.onlineSubMatchedTitle != null) {
+            searchOnlineSubtitles()
+        }
+    }
+
+    fun searchOnlineSubtitles(
+        queryOverride: String? = null,
+        season: Int? = null,
+        episode: Int? = null
+    ) {
+        val query = (queryOverride ?: _uiState.value.onlineSubQuery).trim()
+        if (query.isEmpty()) {
+            _uiState.update { it.copy(onlineSubError = "Escribe el título de la película o serie.") }
+            return
+        }
+        val language = _uiState.value.onlineSubLanguage
+        _uiState.update {
+            it.copy(
+                onlineSubQuery = query,
+                onlineSubSearching = true,
+                onlineSubError = null
+            )
+        }
+        scope.launch {
+            val res = onlineSubtitleRepository.searchOnlineSubtitles(
+                query = query,
+                languageFilter = language,
+                season = season,
+                episode = episode
+            )
+            res.onSuccess { response ->
+                _uiState.update {
+                    it.copy(
+                        onlineSubSearching = false,
+                        onlineSubMatchedTitle = response.matchedTitle,
+                        onlineSubResults = response.results,
+                        onlineSubError = if (response.results.isEmpty()) {
+                            "No hay subtítulos en ${language.label} para «${response.matchedTitle}». Prueba seleccionar 'Todos'."
+                        } else null
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        onlineSubSearching = false,
+                        onlineSubError = err.message ?: "No se pudo conectar para buscar subtítulos."
+                    )
+                }
+            }
+        }
+    }
+
+    fun downloadAndApplyOnlineSubtitle(item: OnlineSubtitleResult) {
+        _uiState.update { it.copy(onlineSubDownloadingId = item.id, onlineSubError = null) }
+        scope.launch {
+            val result = onlineSubtitleRepository.downloadSubtitleToCache(item)
+            result.onSuccess { localUri ->
+                _uiState.update { it.copy(onlineSubDownloadingId = null) }
+                loadExternalSubtitle(localUri, announce = false)
+                showStatusToast("Subtítulo aplicado: ${item.languageLabel}")
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        onlineSubDownloadingId = null,
+                        onlineSubError = "Error al descargar: ${err.message ?: "intenta otro resultado"}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun updateSubtitleAppearance(
+        size: SubtitleSize? = null,
+        color: SubtitleColor? = null,
+        background: Boolean? = null,
+        encoding: String? = null
+    ) {
+        scope.launch {
+            preferencesRepository.updateSettings { current ->
+                current.copy(
+                    subtitleSize = size ?: current.subtitleSize,
+                    subtitleColor = color ?: current.subtitleColor,
+                    subtitleBackground = background ?: current.subtitleBackground,
+                    subtitleEncoding = encoding ?: current.subtitleEncoding
+                )
+            }
+        }
+    }
+
+    fun applySubtitleStyleLive() {
+        val video = _uiState.value.currentVideo ?: return
+        val resumePos = _uiState.value.currentPositionMs
+        pendingSeekAfterOpenMs = resumePos
+        scope.launch {
+            ensureEngineInitializedAsync(forceRecreate = true)
+            loadAndPlayMedia(video)
+            showStatusToast("Estilo de subtítulos aplicado")
         }
     }
 

@@ -39,12 +39,14 @@ class CromaViewModel(application: Application) : AndroidViewModel(application) {
     val localMediaRepository = app.localMediaRepository
     val networkDiscoveryRepository = app.networkDiscoveryRepository
     val thumbnailCache = app.thumbnailCache
+    val onlineSubtitleRepository = app.onlineSubtitleRepository
 
     val playerController = VlcPlayerController(
         context = app,
         preferencesRepository = preferencesRepository,
         localMediaRepository = localMediaRepository,
-        thumbnailCache = thumbnailCache
+        thumbnailCache = thumbnailCache,
+        onlineSubtitleRepository = onlineSubtitleRepository
     )
 
     val settings: StateFlow<CromaSettings> = preferencesRepository.settingsFlow

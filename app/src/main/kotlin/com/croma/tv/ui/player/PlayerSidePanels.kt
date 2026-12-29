@@ -3,6 +3,7 @@ package com.croma.tv.ui.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -21,29 +23,44 @@ import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.SubtitlesOff
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.croma.tv.model.AspectMode
 import com.croma.tv.model.HwDecodingMode
+import com.croma.tv.model.OnlineSubtitleLanguage
 import com.croma.tv.model.PlayerSidePanel
 import com.croma.tv.model.PlayerUiState
+import com.croma.tv.model.SubtitleColor
+import com.croma.tv.model.SubtitleSize
 import com.croma.tv.player.VlcPlayerController
+import com.croma.tv.ui.components.SmallBadge
 import com.croma.tv.ui.components.TvActionButton
 import com.croma.tv.ui.components.TvFocusableRow
 import com.croma.tv.ui.components.TvIconButton
@@ -145,62 +162,409 @@ private fun AudioTracksPanel(state: PlayerUiState, controller: VlcPlayerControll
 
 @Composable
 private fun SubtitlesPanel(state: PlayerUiState, controller: VlcPlayerController) {
-    LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(bottom = 24.dp)
+    // 3 friendly tabs: 0 = Pistas/Local, 1 = Buscar en línea, 2 = Estilo y Sincro
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var seriesMode by remember { mutableStateOf(false) }
+    var seasonNum by remember { mutableIntStateOf(1) }
+    var episodeNum by remember { mutableIntStateOf(1) }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item(key = "emb_header") {
-            Text(
-                text = "Pistas integradas / cargadas",
-                style = MaterialTheme.typography.labelLarge,
-                color = CromaColors.Cyan
+        // Friendly 3-Tab Switcher
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            TvActionButton(
+                text = "Pistas",
+                icon = Icons.Rounded.Subtitles,
+                selected = selectedTab == 0,
+                onClick = { selectedTab = 0 },
+                modifier = Modifier.weight(1f)
             )
-        }
-        if (state.subtitleTracks.isEmpty()) {
-            item(key = "no_emb") {
-                Text(
-                    text = "Este video no tiene pistas de subtítulos integradas.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = CromaColors.TextSecondary
-                )
-            }
-        } else {
-            items(state.subtitleTracks, key = { "sub_${it.id}" }) { track ->
-                TvFocusableRow(
-                    title = track.name,
-                    subtitle = if (track.id == -1) "Ocultar subtítulos" else "Pista #${track.id}",
-                    icon = if (track.isSelected) Icons.Rounded.Check else Icons.Rounded.Subtitles,
-                    selected = track.isSelected,
-                    onClick = { controller.selectSubtitleTrack(track.id) }
-                )
-            }
+            TvActionButton(
+                text = "En línea",
+                icon = Icons.Rounded.CloudDownload,
+                selected = selectedTab == 1,
+                accent = selectedTab == 1,
+                onClick = { selectedTab = 1 },
+                modifier = Modifier.weight(1f)
+            )
+            TvActionButton(
+                text = "Estilo",
+                icon = Icons.Rounded.Tune,
+                selected = selectedTab == 2,
+                onClick = { selectedTab = 2 },
+                modifier = Modifier.weight(1f)
+            )
         }
 
-        item(key = "ext_header") {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "Cargar archivo de subtítulos (.srt, .ass, .vtt, .sub)",
-                style = MaterialTheme.typography.labelLarge,
-                color = CromaColors.Cyan
-            )
-        }
-        if (state.availableExternalSubtitles.isEmpty()) {
-            item(key = "no_ext") {
-                Text(
-                    text = "Coloca archivos .srt, .ass o .vtt en la misma carpeta del video o en Downloads/Movies.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = CromaColors.TextSecondary
-                )
+        when (selectedTab) {
+            0 -> {
+                // Tab 0: Quick Off + Embedded Tracks + Local Files
+                val subtitlesDisabled = state.subtitleTracks.none { it.isSelected && it.id != -1 }
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    item(key = "quick_actions") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            TvActionButton(
+                                text = "Desactivar",
+                                icon = Icons.Rounded.SubtitlesOff,
+                                selected = subtitlesDisabled,
+                                onClick = { controller.selectSubtitleTrack(-1) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            TvActionButton(
+                                text = "Buscar en línea",
+                                icon = Icons.Rounded.Search,
+                                accent = true,
+                                onClick = {
+                                    selectedTab = 1
+                                    if (state.onlineSubResults.isEmpty() && !state.onlineSubSearching) {
+                                        controller.searchOnlineSubtitles()
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    item(key = "emb_header") {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Subtítulos disponibles en el video",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = CromaColors.Cyan
+                        )
+                    }
+                    val realTracks = state.subtitleTracks.filter { it.id != -1 }
+                    if (realTracks.isEmpty()) {
+                        item(key = "no_emb") {
+                            Text(
+                                text = "Sin pistas integradas. Usa «Buscar en línea» para descargar subtítulos en Español al instante.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = CromaColors.TextSecondary
+                            )
+                        }
+                    } else {
+                        items(realTracks, key = { "sub_${it.id}" }) { track ->
+                            TvFocusableRow(
+                                title = track.name,
+                                subtitle = if (track.isSelected) "Activo en pantalla" else "Pista #${track.id}",
+                                icon = if (track.isSelected) Icons.Rounded.Check else Icons.Rounded.Subtitles,
+                                selected = track.isSelected,
+                                onClick = { controller.selectSubtitleTrack(track.id) }
+                            )
+                        }
+                    }
+
+                    item(key = "ext_header") {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Archivos locales (.srt, .ass, .vtt, .sub)",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = CromaColors.Cyan
+                        )
+                    }
+                    if (state.availableExternalSubtitles.isEmpty()) {
+                        item(key = "no_ext") {
+                            Text(
+                                text = "No se detectaron archivos locales cercanos.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = CromaColors.TextSecondary
+                            )
+                        }
+                    } else {
+                        items(state.availableExternalSubtitles, key = { it.id }) { subFile ->
+                            TvFocusableRow(
+                                title = subFile.name,
+                                subtitle = subFile.subtitleHint ?: "Archivo local",
+                                icon = Icons.Rounded.Subtitles,
+                                trailingText = "Aplicar",
+                                onClick = { controller.loadExternalSubtitle(subFile.pathOrUri) }
+                            )
+                        }
+                    }
+                }
             }
-        } else {
-            items(state.availableExternalSubtitles, key = { it.id }) { subFile ->
-                TvFocusableRow(
-                    title = subFile.name,
-                    subtitle = subFile.subtitleHint ?: "Archivo local",
-                    icon = Icons.Rounded.Subtitles,
-                    trailingText = "Cargar",
-                    onClick = { controller.loadExternalSubtitle(subFile.pathOrUri) }
-                )
+
+            1 -> {
+                // Tab 1: Online Subtitle Search (OpenSubtitles v3 — Zero API Key)
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    item(key = "online_search_box") {
+                        OutlinedTextField(
+                            value = state.onlineSubQuery,
+                            onValueChange = { controller.setOnlineSubtitleQuery(it) },
+                            label = { Text("Película, serie o IMDb (ej. The Matrix)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = CromaColors.FocusBorder,
+                                unfocusedBorderColor = CromaColors.Divider,
+                                focusedLabelColor = CromaColors.Cyan,
+                                unfocusedLabelColor = CromaColors.TextSecondary,
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White
+                            )
+                        )
+                    }
+
+                    item(key = "online_lang_pills") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            OnlineSubtitleLanguage.entries.forEach { lang ->
+                                TvActionButton(
+                                    text = lang.label,
+                                    selected = state.onlineSubLanguage == lang,
+                                    onClick = { controller.setOnlineSubtitleLanguage(lang) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    item(key = "online_series_toggle") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TvActionButton(
+                                text = if (seriesMode) "Serie: T${seasonNum} E${episodeNum}" else "Película",
+                                selected = seriesMode,
+                                onClick = { seriesMode = !seriesMode },
+                                modifier = Modifier.weight(1f)
+                            )
+                            TvActionButton(
+                                text = if (state.onlineSubSearching) "Buscando..." else "Buscar",
+                                icon = Icons.Rounded.Search,
+                                accent = true,
+                                onClick = {
+                                    controller.searchOnlineSubtitles(
+                                        season = if (seriesMode) seasonNum else null,
+                                        episode = if (seriesMode) episodeNum else null
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    if (seriesMode) {
+                        item(key = "series_steppers") {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                AdjustmentStepperRow(
+                                    label = "Temporada",
+                                    valueText = "T$seasonNum",
+                                    onMinus = { seasonNum = (seasonNum - 1).coerceAtLeast(1) },
+                                    onPlus = { seasonNum += 1 }
+                                )
+                                AdjustmentStepperRow(
+                                    label = "Episodio",
+                                    valueText = "E$episodeNum",
+                                    onMinus = { episodeNum = (episodeNum - 1).coerceAtLeast(1) },
+                                    onPlus = { episodeNum += 1 }
+                                )
+                            }
+                        }
+                    }
+
+                    if (state.onlineSubSearching) {
+                        item(key = "online_loading") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    CircularProgressIndicator(color = CromaColors.Cyan, modifier = Modifier.size(34.dp))
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(
+                                        text = "Buscando subtítulos en OpenSubtitles...",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = CromaColors.TextSecondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    state.onlineSubError?.let { err ->
+                        item(key = "online_err") {
+                            Text(
+                                text = err,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = CromaColors.Amber
+                            )
+                        }
+                    }
+
+                    state.onlineSubMatchedTitle?.let { matched ->
+                        item(key = "online_match_header") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = matched,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = CromaColors.Cyan,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                SmallBadge(text = "${state.onlineSubResults.size} subs")
+                            }
+                        }
+                    }
+
+                    items(state.onlineSubResults, key = { "os_${it.id}" }) { item ->
+                        val isDownloading = state.onlineSubDownloadingId == item.id
+                        TvFocusableRow(
+                            title = item.fileName,
+                            subtitle = "${item.languageLabel} · ${item.releaseInfo}",
+                            icon = Icons.Rounded.CloudDownload,
+                            trailingText = if (isDownloading) "Bajando..." else "Usar",
+                            selected = isDownloading,
+                            onClick = {
+                                if (!isDownloading) {
+                                    controller.downloadAndApplyOnlineSubtitle(item)
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+
+            2 -> {
+                // Tab 2: Live Friendly Appearance Preview + Quick Sync
+                val previewSp = when (state.subtitleSize) {
+                    SubtitleSize.SMALL -> 14.sp
+                    SubtitleSize.NORMAL -> 17.sp
+                    SubtitleSize.LARGE -> 21.sp
+                    SubtitleSize.EXTRA_LARGE -> 25.sp
+                }
+                val encodings = listOf("UTF-8", "Windows-1252", "ISO-8859-1")
+
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    // Live Visual Subtitle Preview Box
+                    item(key = "sub_preview") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(86.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(CromaColors.CardPlaceholderGradient)
+                                .border(1.dp, CromaColors.Divider, RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Así se verán tus subtítulos",
+                                fontSize = previewSp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(state.subtitleColor.previewHex),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(if (state.subtitleBackground) Color(0xB3000000) else Color.Transparent)
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    item(key = "sub_size_lbl") {
+                        Text("Tamaño de letra", style = MaterialTheme.typography.labelLarge, color = CromaColors.Cyan)
+                    }
+                    item(key = "sub_size_row") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                            SubtitleSize.entries.forEach { sz ->
+                                TvActionButton(
+                                    text = sz.label.take(7),
+                                    selected = state.subtitleSize == sz,
+                                    onClick = { controller.updateSubtitleAppearance(size = sz) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    item(key = "sub_color_lbl") {
+                        Text("Color de texto", style = MaterialTheme.typography.labelLarge, color = CromaColors.Cyan)
+                    }
+                    item(key = "sub_color_row") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                            SubtitleColor.entries.forEach { col ->
+                                TvActionButton(
+                                    text = col.label,
+                                    selected = state.subtitleColor == col,
+                                    onClick = { controller.updateSubtitleAppearance(color = col) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    item(key = "sub_bg_enc") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            TvActionButton(
+                                text = if (state.subtitleBackground) "Fondo: SÍ" else "Fondo: NO",
+                                selected = state.subtitleBackground,
+                                onClick = {
+                                    controller.updateSubtitleAppearance(background = !state.subtitleBackground)
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            TvActionButton(
+                                text = state.subtitleEncoding,
+                                onClick = {
+                                    val idx = encodings.indexOf(state.subtitleEncoding).coerceAtLeast(0)
+                                    val next = encodings[(idx + 1) % encodings.size]
+                                    controller.updateSubtitleAppearance(encoding = next)
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    item(key = "apply_style_btn") {
+                        TvActionButton(
+                            text = "Aplicar estilo ahora",
+                            accent = true,
+                            onClick = { controller.applySubtitleStyleLive() },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    item(key = "quick_sub_sync") {
+                        SyncControlBlock(
+                            title = "Sincronización rápida",
+                            valueText = FormatUtils.formatSignedDelayMs(state.subtitleDelayMs),
+                            onMinusBig = { controller.adjustSubtitleDelay(-500L) },
+                            onMinusSmall = { controller.adjustSubtitleDelay(-50L) },
+                            onReset = { controller.resetSubtitleDelay() },
+                            onPlusSmall = { controller.adjustSubtitleDelay(50L) },
+                            onPlusBig = { controller.adjustSubtitleDelay(500L) }
+                        )
+                    }
+                }
             }
         }
     }

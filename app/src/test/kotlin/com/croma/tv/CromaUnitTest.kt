@@ -1,6 +1,7 @@
 package com.croma.tv
 
 import com.croma.tv.data.LocalMediaRepository
+import com.croma.tv.data.OnlineSubtitleRepository
 import com.croma.tv.model.NetworkProtocol
 import com.croma.tv.model.NetworkServer
 import com.croma.tv.model.PlaybackProgress
@@ -78,5 +79,22 @@ class CromaUnitTest {
             lastPlayedEpochMs = 1L
         )
         assertTrue(progress.isCompleted)
+    }
+
+    @Test
+    fun onlineSubtitleParser_extractsCleanTitleYearAndEpisode() {
+        val movie = OnlineSubtitleRepository.parseVideoQuery("The.Matrix.1999.2160p.UHD.BluRay.x265.mkv")
+        assertEquals("The Matrix", movie.cleanTitle)
+        assertEquals(1999, movie.year)
+        assertFalse(movie.isSeries)
+
+        val ep = OnlineSubtitleRepository.parseVideoQuery("Breaking.Bad.S02E05.1080p.WEB-DL.mkv")
+        assertEquals("Breaking Bad", ep.cleanTitle)
+        assertEquals(2, ep.season)
+        assertEquals(5, ep.episode)
+        assertTrue(ep.isSeries)
+
+        assertEquals("Español", OnlineSubtitleRepository.friendlyLanguageLabel("spa"))
+        assertEquals("Inglés", OnlineSubtitleRepository.friendlyLanguageLabel("en"))
     }
 }

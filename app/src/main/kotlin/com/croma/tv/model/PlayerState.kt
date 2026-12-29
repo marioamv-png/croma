@@ -6,6 +6,29 @@ data class TrackInfo(
     val isSelected: Boolean = false
 )
 
+enum class OnlineSubtitleLanguage(val label: String, val code: String?) {
+    SPANISH("Español", "spa"),
+    ENGLISH("Inglés", "eng"),
+    PORTUGUESE("Portugués", "por"),
+    ALL("Todos", null)
+}
+
+data class OnlineSubtitleResult(
+    val id: String,
+    val fileName: String,
+    val releaseInfo: String,
+    val languageCode: String,
+    val languageLabel: String,
+    val downloadUrl: String,
+    val provider: String = "OpenSubtitles"
+)
+
+data class OnlineSubtitleSearchResponse(
+    val matchedTitle: String,
+    val imdbId: String,
+    val results: List<OnlineSubtitleResult>
+)
+
 data class ChapterInfo(
     val index: Int,
     val name: String,
@@ -100,5 +123,16 @@ data class PlayerUiState(
     val seekPreviewDeltaSec: Int? = null,
     val pendingResumePositionMs: Long? = null,
     val availableExternalSubtitles: List<BrowserEntry> = emptyList(),
-    val bookmarks: List<VideoBookmark> = emptyList()
+    val bookmarks: List<VideoBookmark> = emptyList(),
+    val onlineSubQuery: String = "",
+    val onlineSubLanguage: OnlineSubtitleLanguage = OnlineSubtitleLanguage.SPANISH,
+    val onlineSubSearching: Boolean = false,
+    val onlineSubDownloadingId: String? = null,
+    val onlineSubMatchedTitle: String? = null,
+    val onlineSubResults: List<OnlineSubtitleResult> = emptyList(),
+    val onlineSubError: String? = null,
+    val subtitleSize: SubtitleSize = SubtitleSize.NORMAL,
+    val subtitleColor: SubtitleColor = SubtitleColor.WHITE,
+    val subtitleBackground: Boolean = true,
+    val subtitleEncoding: String = "UTF-8"
 )
